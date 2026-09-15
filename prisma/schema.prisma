@@ -1,0 +1,346 @@
+// AI-Based Exterior House Renovation & Cost Estimation System
+// Normalized relational schema (SQLite provider; swappable to PostgreSQL)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ============================= AUTH =============================
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String?
+  passwordHash String
+  isDemo       Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  sessions  Session[]
+  projects  Project[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ========================== PROJECTS ============================
+
+enum ProjectStatus {
+  DRAFT
+  UPLOADED
+  ANALYZING
+  ANALYZED
+  DESIGNING
+  GENERATING
+  GENERATED
+  ESTIMATED
+  COMPLETED
+  FAILED
+}
+
+model Project {
+  id          String        @id @default(cuid())
+  userId      String
+  name        String
+  description String?
+  status      ProjectStatus @default(DRAFT)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  deletedAt   DateTime? // soft deletion
+
+  user          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  images        ProjectImage[]
+  analyses      AnalysisResult[]
+  regions       DetectedRegion[]
+  designs       Design[]
+  measurements  MeasurementProfile[]
+  reports       Report[]
+  jobs          Job[]
+
+  @@index([userId, deletedAt])
+  @@index([userId, status])
+}
+
+model ProjectImage {
+  id         String   @id @default(cuid())
+  projectId  String
+  kind       String // ORIGINAL | PROCESSED | GENERATED | THUMBNAIL
+  storageKey String // storage-service relative key (provider agnostic)
+  mimeType   String
+  width      Int?
+  height     Int?
+  sizeBytes  Int
+  // for GENERATED images: link to design that produced it
+  designId   String?
+  versionLabel String?
+  createdAt  DateTime @default(now())
+
+  project    Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  analyses   AnalysisResult[]
+
+  @@index([projectId])
+  @@index([designId])
+}
+
+model AnalysisResult {
+  id             String   @id @default(cuid())
+  projectId      String
+  imageId        String
+  usable         Boolean
+  overallVerdict String
+  qualityReport  String // JSON: checks[] {id,label,status,detail,score}
+  detector       String // "hybrid-vlm" | "heuristic"
+  createdAt      DateTime @default(now())
+
+  project Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  image   ProjectImage @relation(fields: [imageId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+}
+
+// ========================== REGIONS =============================
+
+model DetectedRegion {
+  id          String   @id @default(cuid())
+  projectId   String
+  imageId     String
+  type        String // WALL | WINDOW | BALCONY | PILLAR | PARAPET | GATE | ROOF_EDGE | DOOR
+  label       String
+  polygon     String // JSON: [[x,y],...] normalized 0..1 image space
+  confidence  Float // 0..1
+  areaRatio   Float // polygon area / image area (0..1)
+  accepted    Boolean  @default(true)
+  source      String   @default("ai") // ai | manual | corrected
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  project    Project                  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assignments DesignRegionAssignment[]
+
+  @@index([projectId])
+  @@index([projectId, type])
+}
+
+// ========================= MATERIALS ============================
+
+model Material {
+  id                String  @id @default(cuid())
+  slug              String  @unique
+  name              String
+  category          String // PAINT | STONE_CLADDING | TILES | TEXTURE | GLASS_RAILING | METAL_RAILING | PANELS
+  description       String
+  finish            String
+  unit              String // L | kg | sq.ft | box | r.ft | piece
+  coverage          Float? // area covered per unit (sq.ft per unit); null for railing
+  coverageNote      String?
+  wastagePercent    Float
+  materialRate      Float // INR per unit
+  laborRate         Float // INR per unit (same unit basis)
+  laborBasis        String // per_unit | per_sqft | per_rft
+  durabilityRating  Int // 1..5
+  maintenanceRating Int // 1..5 (1 = low maintenance)
+  suitableSurfaces  String // JSON array of region types
+  colorOptions      String // JSON array [{name, hex}]
+  advantages        String // JSON array of strings
+  limitations       String // JSON array of strings
+  recommendedUsage  String
+  swatchColors      String // JSON array of hex for visual thumbnail
+  isActive          Boolean @default(true)
+  sortOrder         Int     @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  assignments DesignRegionAssignment[]
+
+  @@index([category])
+}
+
+// ========================== DESIGNS =============================
+
+model Design {
+  id          String   @id @default(cuid())
+  projectId   String
+  name        String
+  description String?
+  styleTag    String? // Modern | Luxury | Minimal | Contemporary | custom
+  status      String   @default("DRAFT") // DRAFT | READY | GENERATING | GENERATED | ESTIMATED | FAILED
+  isPreferred Boolean  @default(false)
+  version     Int      @default(1)
+  promptText  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  project     Project                  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assignments DesignRegionAssignment[]
+  versions    DesignVersion[]
+  estimates   Estimate[]
+  reports     Report[]
+  jobs        Job[]
+
+  @@index([projectId])
+}
+
+model DesignVersion {
+  id          String   @id @default(cuid())
+  designId    String
+  version     Int
+  snapshot    String // JSON of assignments at generation time
+  imageId     String? // generated image for this version
+  note        String?
+  createdAt   DateTime @default(now())
+
+  design Design @relation(fields: [designId], references: [id], onDelete: Cascade)
+
+  @@index([designId])
+}
+
+model DesignRegionAssignment {
+  id                   String  @id @default(cuid())
+  designId             String
+  regionId             String
+  materialId           String
+  colorChoice          String? // hex
+  colorName            String?
+  finishChoice         String?
+  customMaterialRate   Float?
+  customLaborRate      Float?
+  customWastagePercent Float?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  design   Design   @relation(fields: [designId], references: [id], onDelete: Cascade)
+  region   DetectedRegion @relation(fields: [regionId], references: [id], onDelete: Cascade)
+  material Material @relation(fields: [materialId], references: [id], onDelete: Restrict)
+
+  @@unique([designId, regionId])
+  @@index([designId])
+}
+
+// ======================= MEASUREMENTS ===========================
+
+model MeasurementProfile {
+  id              String   @id @default(cuid())
+  projectId       String
+  designId        String? // null = project-level reference
+  referenceType   String   @default("DOOR") // DOOR | WINDOW | WALL_WIDTH | OTHER
+  refRegionId     String?
+  refWidthFt      Float?
+  refHeightFt     Float?
+  scaleFtPerPx    Float?
+  confidence      String   @default("MODERATE") // HIGH | MODERATE | LOW
+  assumptions     String // JSON array of assumption strings
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+}
+
+// ======================== ESTIMATES =============================
+
+model Estimate {
+  id               String   @id @default(cuid())
+  designId         String
+  currency         String   @default("INR")
+  totalMaterialCost Float
+  totalLaborCost   Float
+  grandTotal       Float
+  lowEstimate      Float
+  highEstimate     Float
+  totalArea        Float // total renovated surface area sq.ft
+  assumptions      String // JSON array
+  createdAt        DateTime @default(now())
+
+  design Design         @relation(fields: [designId], references: [id], onDelete: Cascade)
+  items  EstimateItem[]
+
+  @@index([designId])
+}
+
+model EstimateItem {
+  id                String  @id @default(cuid())
+  estimateId        String
+  regionId          String
+  materialId        String
+  regionLabel       String
+  regionType        String
+  materialName      String
+  materialCategory  String
+  surfaceArea       Float // sq.ft (or r.ft for railings -> lengthFt)
+  isLinear          Boolean @default(false)
+  baseQuantity      Float
+  wastagePercent    Float
+  wastageQuantity   Float
+  finalQuantity     Float
+  unit              String
+  materialRate      Float
+  materialCost      Float
+  laborRate         Float
+  laborCost         Float
+  subtotal          Float
+  confidence        String // measurement confidence
+  notes             String?
+
+  estimate Estimate @relation(fields: [estimateId], references: [id], onDelete: Cascade)
+
+  @@index([estimateId])
+}
+
+// ========================= REPORTS ==============================
+
+model Report {
+  id         String   @id @default(cuid())
+  designId   String
+  projectId  String
+  storageKey String
+  fileName   String
+  sizeBytes  Int
+  createdAt  DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  design  Design  @relation(fields: [designId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+}
+
+// =========================== JOBS ===============================
+
+model Job {
+  id             String   @id @default(cuid())
+  designId       String?
+  projectId      String
+  userId         String
+  type           String // VISUALIZATION | ANALYSIS | SEGMENTATION
+  status         String   @default("QUEUED") // QUEUED | PROCESSING | COMPLETED | FAILED
+  progress       Int      @default(0)
+  stepLabel      String?
+  steps          String?  // JSON [{label, status}]
+  error          String?
+  resultPayload  String?  // JSON
+  idempotencyKey String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  design  Design? @relation(fields: [designId], references: [id], onDelete: SetNull)
+
+  @@index([projectId])
+  @@index([userId])
+  @@index([status])
+}

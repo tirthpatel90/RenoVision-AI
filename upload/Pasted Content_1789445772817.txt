@@ -1,0 +1,2385 @@
+You are acting as a SENIOR SOFTWARE ARCHITECT, FULL-STACK ENGINEER, AI/ML ENGINEER, COMPUTER VISION ENGINEER, UI/UX DESIGNER, DATABASE ARCHITECT, DEVOPS ENGINEER and QA ENGINEER.
+
+Your task is to DESIGN AND IMPLEMENT A COMPLETE, PRODUCTION-QUALITY, FULLY FUNCTIONAL web application called:
+
+# AI-Based Exterior House Renovation & Cost Estimation System
+
+This is NOT a UI mockup.
+This is NOT a prototype with fake buttons.
+This is NOT a static frontend.
+This is NOT a simple image generator.
+
+Build a complete end-to-end working application in which every major feature is actually connected and functional.
+
+The final application must satisfy the complete requirements below.
+
+============================================================
+
+1. PRODUCT OBJECTIVE
+   ============================================================
+
+The platform is a pre-construction exterior renovation planning assistant.
+
+A homeowner should be able to:
+
+1. Upload a photograph of their residential building exterior.
+2. Validate whether the image is usable.
+3. Detect major exterior structural regions.
+4. Review and correct detected regions.
+5. Select materials and design preferences.
+6. Apply different materials to different regions.
+7. Generate a realistic redesigned version of their ACTUAL HOUSE.
+8. Preserve the original building geometry and structure as much as possible.
+9. Estimate surface areas.
+10. Calculate material quantities.
+11. Calculate wastage.
+12. Calculate labor requirements/costs.
+13. Calculate material costs.
+14. Calculate total renovation cost.
+15. Modify material and labor rates.
+16. Instantly recalculate estimates.
+17. Create and compare multiple design concepts.
+18. Save projects.
+19. Re-open and edit projects.
+20. Generate a professional downloadable renovation report.
+
+The application must be usable by non-technical homeowners.
+
+============================================================
+2. IMPORTANT ENGINEERING PRINCIPLE
+==================================
+
+DO NOT build fake functionality.
+
+Every button, form, API endpoint, database operation, calculation, upload flow, design operation, save operation and report-generation operation must actually work.
+
+If a sophisticated AI capability cannot be implemented locally with acceptable reliability, use a REAL external AI/API integration where appropriate, but isolate it behind a clean service layer.
+
+Never pretend that a feature works when it is mocked.
+
+If a feature requires an API key:
+
+* implement the real integration
+* provide .env.example
+* provide setup instructions
+* provide graceful fallback behavior
+* clearly separate development/demo fallback from production behavior
+
+Do not hardcode API keys.
+
+============================================================
+3. REQUIRED PRODUCT SCOPE
+=========================
+
+The system is specifically for:
+
+* residential buildings
+* low-rise independent houses
+* bungalows
+* small residential apartments
+
+Only exterior renovation is included.
+
+DO NOT implement:
+
+* interior design
+* structural engineering calculations
+* structural safety certification
+* legally binding construction estimates
+* professional architectural drawing generation
+
+Clearly communicate that cost estimates are advisory.
+
+============================================================
+4. COMPLETE USER WORKFLOW
+=========================
+
+Implement this exact high-level workflow:
+
+LANDING PAGE
+↓
+AUTHENTICATION
+↓
+USER DASHBOARD
+↓
+CREATE PROJECT
+↓
+UPLOAD HOUSE IMAGE
+↓
+IMAGE QUALITY ANALYSIS
+↓
+EXTERIOR STRUCTURE DETECTION
+↓
+REGION REVIEW / CORRECTION
+↓
+DESIGN STUDIO
+↓
+MATERIAL SELECTION
+↓
+REGION-SPECIFIC MATERIAL APPLICATION
+↓
+AI REDESIGN / VISUALIZATION
+↓
+BEFORE / AFTER COMPARISON
+↓
+SURFACE AREA ESTIMATION
+↓
+MATERIAL QUANTITY CALCULATION
+↓
+WASTAGE CALCULATION
+↓
+COST ESTIMATION
+↓
+RATE EDITING
+↓
+DESIGN COMPARISON
+↓
+SAVE PROJECT
+↓
+GENERATE REPORT
+↓
+DOWNLOAD / SHARE REPORT
+
+Every stage must be connected to the next stage using real application state and persistent data.
+
+============================================================
+5. UI/UX REQUIREMENTS
+=====================
+
+Create a PREMIUM, MODERN, PROFESSIONAL UI.
+
+Do NOT create a generic admin dashboard.
+
+The visual experience should feel like a modern combination of:
+
+* architectural visualization software
+* interior/exterior design platform
+* construction planning tool
+* modern SaaS application
+
+The UI must prioritize:
+
+* clarity
+* visual hierarchy
+* large imagery
+* minimal clutter
+* excellent spacing
+* responsive design
+* smooth transitions
+* intuitive navigation
+* clear progress indicators
+* professional typography
+* accessible controls
+* mobile/tablet/desktop responsiveness
+
+Avoid:
+
+* excessive gradients
+* excessive glassmorphism
+* random animations
+* huge blocks of text
+* unnecessary cards everywhere
+* tiny buttons
+* confusing navigation
+* fake charts
+* fake statistics
+* placeholder content in production screens
+
+Use real data everywhere.
+
+============================================================
+6. LANDING PAGE
+===============
+
+Create a polished landing page.
+
+Hero message:
+
+"See Your Home's Future Before You Renovate."
+
+Supporting message should explain:
+
+Upload your home's exterior, explore realistic renovation concepts, understand required materials and estimate your renovation budget before construction begins.
+
+Primary CTA:
+
+"Start Your Renovation"
+
+Secondary CTA:
+
+"Explore Demo"
+
+Include sections for:
+
+* How it works
+* AI visualization
+* Material planning
+* Cost estimation
+* Before/after comparison
+* Why use the platform
+* Limitations/disclaimer
+* Footer
+
+The landing page must communicate the product in seconds.
+
+============================================================
+7. AUTHENTICATION
+=================
+
+Implement proper authentication.
+
+Required:
+
+* Sign up
+* Login
+* Logout
+* Password validation
+* Session management
+* Protected routes
+* User-specific projects
+
+Never expose another user's projects.
+
+If using OAuth, structure it properly.
+
+If using email/password:
+
+* securely hash passwords
+* never store plaintext passwords
+* validate credentials server-side
+
+============================================================
+8. USER DASHBOARD
+=================
+
+Dashboard must contain:
+
+* Welcome section
+* Create New Project
+* Recent Projects
+* Draft Projects
+* Completed Projects
+* Last edited time
+* Project preview
+* Estimated cost
+* Project progress/status
+
+Each project must be clickable.
+
+Users must be able to:
+
+* open
+* edit
+* rename
+* duplicate
+* delete
+* continue
+* generate report
+
+Implement confirmation dialogs for destructive operations.
+
+============================================================
+9. PROJECT CREATION
+===================
+
+Allow user to create:
+
+Project Name
+Optional Description
+
+Then upload exterior image.
+
+Supported:
+
+* JPG
+* JPEG
+* PNG
+
+Validate:
+
+* MIME type
+* file size
+* dimensions
+* corrupted files
+* unsupported files
+
+Do NOT trust client-side validation alone.
+
+Validate again on server.
+
+============================================================
+10. IMAGE QUALITY ANALYSIS
+==========================
+
+After upload, analyze whether the image is suitable.
+
+Check:
+
+* resolution
+* blur
+* brightness
+* contrast
+* building visibility
+* exterior orientation
+* excessive obstruction
+* extreme perspective
+* whether a building is actually present
+
+Show meaningful feedback.
+
+Example:
+
+Image Analysis
+
+✓ Resolution acceptable
+✓ Building detected
+✓ Exterior view detected
+✓ Lighting acceptable
+⚠ Moderate perspective distortion
+
+Then:
+
+"Continue"
+
+or:
+
+"Upload Another Image"
+
+If confidence is low, explain why.
+
+Never silently continue with unusable images.
+
+============================================================
+11. BUILDING STRUCTURE DETECTION
+================================
+
+Detect major exterior components:
+
+* main walls
+* windows
+* balconies
+* pillars / columns
+* parapet walls
+* gate areas
+* roof edges
+
+Create a mapped representation of the building surface.
+
+Use appropriate computer vision / segmentation technology.
+
+The architecture should allow different models to be substituted later.
+
+For each detected region store:
+
+* region ID
+* type
+* mask / polygon
+* bounding box where appropriate
+* confidence score
+* estimated area
+* editable status
+
+Example:
+
+Wall
+Confidence: 96%
+
+Window
+Confidence: 94%
+
+Balcony
+Confidence: 83%
+
+Gate
+Confidence: 67%
+
+============================================================
+12. REGION REVIEW AND MANUAL CORRECTION
+=======================================
+
+This feature is mandatory.
+
+Display the original image with detected regions as overlays.
+
+Allow user to:
+
+* select region
+* rename region
+* move/edit region
+* resize region
+* add region
+* delete region
+* adjust polygon/mask
+* change region type
+* accept/reject detection
+
+Provide:
+
+Undo
+Redo
+Reset Detection
+
+The user's corrections must be persisted.
+
+Do NOT make the correction tool visually fake.
+
+============================================================
+13. MATERIAL CATALOG
+====================
+
+Build a real material catalog.
+
+Categories:
+
+1. Paint
+2. Stone Cladding
+3. Tiles
+4. Texture Finish
+5. Glass Railing
+6. Metal Railing
+7. Panels
+
+Each material should have structured data.
+
+Example:
+
+Material:
+Premium Exterior Acrylic Paint
+
+Fields:
+
+* id
+* name
+* category
+* description
+* image/thumbnail
+* finish
+* color options
+* unit
+* coverage
+* wastage percentage
+* material rate
+* labor rate
+* durability rating
+* maintenance rating
+* suitable surfaces
+
+Do not hardcode material information directly into UI components.
+
+Store materials in the database.
+
+============================================================
+14. MATERIAL SELECTION
+======================
+
+User must be able to apply different materials to different parts.
+
+Example:
+
+Walls → Paint
+Pillars → Stone
+Balcony → Glass Railing
+Parapet → Texture
+Gate → Metal
+
+UI should make the mapping visually obvious.
+
+Allow:
+
+* apply
+* replace
+* remove
+* duplicate assignment
+* save combination
+
+============================================================
+15. MATERIAL INFORMATION
+========================
+
+When user selects a material, show:
+
+* appearance
+* approximate cost
+* coverage
+* durability
+* maintenance
+* recommended usage
+* advantages
+* limitations
+
+The system should help users understand material selection instead of simply showing names.
+
+============================================================
+16. DESIGN CONCEPTS
+===================
+
+Users should be able to create multiple design concepts.
+
+Example:
+
+Modern
+Luxury
+Minimal
+Contemporary
+
+But these are not mandatory fixed categories.
+
+Allow users to create:
+
+Design A
+Design B
+Design C
+
+Each design stores its own:
+
+* region/material assignments
+* colors
+* configuration
+* generated image
+* measurements
+* estimate
+
+Switching designs must load the correct state.
+
+============================================================
+17. AI VISUALIZATION
+====================
+
+This is one of the most important features.
+
+The system must generate a redesigned image based on the user's ACTUAL uploaded house.
+
+The output should:
+
+* preserve building structure
+* preserve windows
+* preserve balconies
+* preserve roof geometry
+* preserve major architectural proportions
+* realistically apply selected colors
+* realistically apply selected textures
+* realistically apply selected materials
+
+Do NOT simply generate an unrelated beautiful house.
+
+The AI pipeline should conceptually be:
+
+Original Image
+↓
+Structure Detection
+↓
+Region Segmentation
+↓
+Material Mapping
+↓
+Controlled Image Transformation
+↓
+Structure-Preserved Visualization
+
+If using image generation APIs, use image editing / inpainting / conditioning methods that preserve structure where possible.
+
+Create a dedicated VisualizationService.
+
+Do not place AI provider logic directly inside controllers.
+
+============================================================
+18. AI JOB PROCESSING
+=====================
+
+AI generation may take time.
+
+Do not block the entire HTTP request for long-running operations.
+
+Implement a job-based architecture where appropriate.
+
+States:
+
+QUEUED
+PROCESSING
+COMPLETED
+FAILED
+
+Frontend should poll or use WebSocket/SSE where appropriate.
+
+Display progress:
+
+Analyzing house
+✓
+Preparing surface map
+✓
+Applying materials
+●
+Generating visualization
+○
+Finalizing image
+○
+
+If generation fails:
+
+* show useful error
+* allow retry
+* preserve previous design
+* do not corrupt project state
+
+============================================================
+19. BEFORE / AFTER VIEW
+=======================
+
+Implement an excellent comparison UI.
+
+Include:
+
+* side-by-side comparison
+* before/after slider
+
+The slider must work smoothly.
+
+Allow:
+
+Original
+vs
+Design A
+
+Original
+vs
+Design B
+
+Design A
+vs
+Design B
+
+============================================================
+20. SURFACE AREA ESTIMATION
+===========================
+
+Estimate:
+
+* wall surface area
+* balcony surface area
+* pillar surface area
+* railing length/area
+* cladding area
+
+Measurement should support:
+
+1. visual estimation
+2. reference assumptions
+3. optional user measurements
+
+For example:
+
+User enters main door:
+
+Width = 3.5 ft
+Height = 7 ft
+
+Use that as a reference scale where appropriate.
+
+Clearly indicate:
+
+"Estimated"
+
+not:
+
+"Exact"
+
+============================================================
+21. MEASUREMENT CONFIDENCE
+==========================
+
+Every automatically estimated measurement should have confidence/quality information where practical.
+
+Example:
+
+Wall Area
+1,248 sq.ft
+Confidence: Moderate
+
+Window deduction
+184 sq.ft
+Confidence: High
+
+Net Paint Area
+1,064 sq.ft
+
+Allow user corrections.
+
+============================================================
+22. QUANTITY CALCULATION ENGINE
+===============================
+
+Create a dedicated calculation engine.
+
+Do NOT put formulas throughout frontend components.
+
+All formulas should live in a reusable backend/domain service.
+
+For paint:
+
+Net Area
+÷ Coverage
+==========
+
+Base Quantity
+
+Then:
+
+Base Quantity
++
+Wastage
+=======
+
+Final Quantity
+
+For tiles:
+
+Surface Area
+÷ Tile Coverage
++
+Wastage
+
+For stone:
+
+Cladding Area
++
+Wastage
+
+For railing:
+
+Estimated Length
+× rate per running foot
+
+All calculations must use proper units.
+
+============================================================
+23. UNIT HANDLING
+=================
+
+Support appropriate units:
+
+* sq.ft
+* sq.m
+* ft
+* m
+* L
+* kg
+* pieces
+* boxes where appropriate
+
+Internally normalize units where useful.
+
+Avoid mixing units incorrectly.
+
+Provide conversion utilities.
+
+============================================================
+24. WASTAGE
+===========
+
+Wastage must be explicit.
+
+Example:
+
+Surface:
+1,000 sq.ft
+
+Wastage:
+10%
+
+Required:
+1,100 sq.ft
+
+Allow material-specific wastage percentages.
+
+Do not silently apply arbitrary values.
+
+Display assumptions.
+
+============================================================
+25. COST ENGINE
+===============
+
+Create a dedicated CostEstimationService.
+
+For every item calculate:
+
+Material Quantity
+×
+Material Rate
+=============
+
+Material Cost
+
+Material Quantity / Area
+×
+Labor Rate
+==========
+
+Labor Cost
+
+Then:
+
+# Category Total
+
+Material Cost + Labor Cost
+
+# Grand Total
+
+Sum of all category totals
+
+============================================================
+26. COST BREAKDOWN
+==================
+
+Show transparent pricing.
+
+Example:
+
+PAINT
+
+Material
+₹42,000
+
+Labor
+₹18,000
+
+Subtotal
+₹60,000
+
+STONE CLADDING
+
+Material
+₹1,15,000
+
+Labor
+₹48,000
+
+Subtotal
+₹1,63,000
+
+TOTAL
+
+Material:
+₹2,39,000
+
+Labor:
+₹82,000
+
+Estimated Total:
+₹3,21,000
+
+Never hide the calculation.
+
+============================================================
+27. EDITABLE RATES
+==================
+
+Users must be able to edit:
+
+* material rates
+* labor rates
+* wastage
+* coverage assumptions where permitted
+
+When rate changes:
+
+recalculate estimate immediately.
+
+Example:
+
+Old:
+₹3,21,000
+
+New:
+₹3,63,000
+
+Difference:
++₹42,000
+
+Show what caused the change.
+
+============================================================
+28. COST RANGE
+==============
+
+Where justified, provide:
+
+Low estimate
+Expected estimate
+High estimate
+
+Clearly explain assumptions.
+
+Never present uncertain AI estimates as guaranteed prices.
+
+============================================================
+29. DESIGN COMPARISON
+=====================
+
+Allow comparison of multiple designs.
+
+Compare:
+
+* preview
+* materials
+* quantities
+* material cost
+* labor cost
+* total cost
+* surface area
+
+Example:
+
+Design A
+₹3.2L
+
+Design B
+₹4.8L
+
+Design C
+₹5.4L
+
+Allow user to select one as preferred design.
+
+============================================================
+30. PROJECT PERSISTENCE
+=======================
+
+Projects must persist in the database.
+
+Save:
+
+* project metadata
+* original image
+* processed image
+* detected regions
+* manual corrections
+* material catalog selections
+* design concepts
+* generated images
+* measurements
+* quantities
+* cost estimates
+* custom rates
+* report metadata
+
+Users must be able to close the browser and return later.
+
+Autosave important state.
+
+============================================================
+31. VERSIONING
+==============
+
+Where practical, maintain design versions.
+
+Example:
+
+Design v1
+Design v2
+Design v3
+
+Allow user to:
+
+* view
+* restore
+* duplicate
+
+Do not destroy previous design accidentally.
+
+============================================================
+32. REPORT GENERATION
+=====================
+
+Generate a professional downloadable PDF report.
+
+The report must include:
+
+1. Project name
+2. Original image
+3. Redesigned image
+4. Selected materials
+5. Surface measurements
+6. Quantity calculations
+7. Wastage assumptions
+8. Material costs
+9. Labor costs
+10. Category totals
+11. Grand total
+12. Rate assumptions
+13. Measurement assumptions
+14. Limitations
+15. Advisory disclaimer
+
+The report should look professional enough to discuss with a contractor.
+
+============================================================
+33. REPORT DESIGN
+=================
+
+PDF structure:
+
+COVER
+Project name
+Date
+Hero redesigned image
+
+PROJECT OVERVIEW
+Original image
+Design image
+
+DESIGN SPECIFICATION
+Regions
+Materials
+Finishes
+
+MEASUREMENTS
+Surface areas
+Confidence
+
+MATERIAL QUANTITIES
+Quantity
+Coverage
+Wastage
+
+COST ESTIMATE
+Materials
+Labor
+Category totals
+Grand total
+
+ASSUMPTIONS
+
+LIMITATIONS
+
+DISCLAIMER
+
+============================================================
+34. DATABASE
+============
+
+Use a proper relational database.
+
+At minimum design entities for:
+
+users
+projects
+images
+detected_regions
+materials
+material_variants
+designs
+design_region_assignments
+measurements
+quantity_calculations
+estimates
+estimate_items
+reports
+
+Use proper:
+
+* foreign keys
+* indexes
+* constraints
+* timestamps
+* cascading behavior where appropriate
+* soft deletion where useful
+
+Do not store everything in one JSON blob.
+
+Use normalized relational structures for core business data.
+
+============================================================
+35. API ARCHITECTURE
+====================
+
+Create clean REST APIs or another well-structured API architecture.
+
+At minimum:
+
+AUTH
+
+POST /auth/register
+POST /auth/login
+POST /auth/logout
+GET /auth/me
+
+PROJECTS
+
+GET /projects
+POST /projects
+GET /projects/:id
+PATCH /projects/:id
+DELETE /projects/:id
+
+IMAGES
+
+POST /projects/:id/images
+GET /projects/:id/images
+
+ANALYSIS
+
+POST /projects/:id/analyze
+GET /projects/:id/analysis
+
+REGIONS
+
+GET /projects/:id/regions
+PATCH /regions/:id
+POST /projects/:id/regions
+DELETE /regions/:id
+
+MATERIALS
+
+GET /materials
+GET /materials/:id
+
+DESIGNS
+
+GET /projects/:id/designs
+POST /projects/:id/designs
+PATCH /designs/:id
+DELETE /designs/:id
+
+VISUALIZATION
+
+POST /designs/:id/generate
+GET /jobs/:id
+
+MEASUREMENTS
+
+GET /designs/:id/measurements
+POST /designs/:id/measurements
+
+ESTIMATION
+
+POST /designs/:id/calculate
+GET /designs/:id/estimate
+
+REPORTS
+
+POST /designs/:id/report
+GET /reports/:id
+
+Use proper request validation and authorization.
+
+============================================================
+36. SECURITY
+============
+
+Implement:
+
+* authentication
+* authorization
+* input validation
+* file validation
+* secure password storage
+* rate limiting where appropriate
+* safe file handling
+* secure API key handling
+* protection against unauthorized project access
+* CORS configuration
+* environment variables
+* error sanitization
+
+Never expose:
+
+* passwords
+* API keys
+* internal stack traces
+* private storage paths
+
+============================================================
+37. FILE STORAGE
+================
+
+Do not store large images directly in relational database rows unless there is a strong reason.
+
+Use an appropriate storage abstraction.
+
+Possible development:
+
+local storage
+
+Production:
+
+S3-compatible object storage or equivalent.
+
+Create a StorageService abstraction so storage provider can be changed.
+
+============================================================
+38. AI ARCHITECTURE
+===================
+
+Create provider abstraction.
+
+Example:
+
+AIService
+├── ImageQualityService
+├── SegmentationService
+├── VisualizationService
+└── OptionalRecommendationService
+
+Do not tightly couple business logic to one AI provider.
+
+Use environment configuration.
+
+Example conceptual configuration:
+
+AI_PROVIDER=...
+
+AI_API_KEY=...
+
+SEGMENTATION_MODEL=...
+
+VISUALIZATION_MODEL=...
+
+============================================================
+39. FALLBACK STRATEGY
+=====================
+
+The application should remain usable if AI services temporarily fail.
+
+For example:
+
+If automatic region detection fails:
+
+→ allow manual region marking.
+
+If visualization fails:
+
+→ preserve material configuration
+→ show retry
+→ do not lose design.
+
+If AI confidence is low:
+
+→ ask user to confirm/correct.
+
+Never silently fabricate successful AI output.
+
+============================================================
+40. ERROR HANDLING
+==================
+
+Every failure should have useful UX.
+
+Bad:
+
+"Error 500"
+
+Good:
+
+"We couldn't analyze this image because the building is too small in the frame. Try uploading a closer front-facing photo."
+
+Include:
+
+* retry
+* go back
+* upload again
+* manual alternative where possible
+
+Backend should use structured error responses.
+
+============================================================
+41. LOADING STATES
+==================
+
+Every asynchronous operation needs a proper loading state.
+
+Examples:
+
+Uploading
+Analyzing
+Detecting regions
+Generating design
+Calculating estimate
+Generating report
+
+Never leave the user staring at an unresponsive screen.
+
+============================================================
+42. RESPONSIVE DESIGN
+=====================
+
+Support:
+
+Desktop
+Tablet
+Mobile
+
+The design editor may be desktop-first, but must remain usable on smaller screens.
+
+Do not simply shrink desktop UI.
+
+Rearrange layouts intelligently.
+
+============================================================
+43. ACCESSIBILITY
+=================
+
+Implement:
+
+* semantic HTML
+* keyboard navigation
+* visible focus states
+* accessible buttons
+* proper labels
+* alt text
+* adequate contrast
+* ARIA only where necessary
+
+============================================================
+44. PERFORMANCE
+===============
+
+Optimize:
+
+* image loading
+* thumbnails
+* lazy loading
+* API calls
+* database queries
+* AI job handling
+* caching where appropriate
+
+Do not load full-resolution images everywhere.
+
+Use thumbnails/previews.
+
+============================================================
+45. MULTI-USER SUPPORT
+======================
+
+The application must support multiple users simultaneously.
+
+Ensure:
+
+* isolated user data
+* no global mutable project state
+* safe concurrent updates
+* database transactions where necessary
+* job isolation
+* unique IDs
+
+============================================================
+46. OBSERVABILITY
+=================
+
+Implement useful logging.
+
+Log:
+
+* request IDs
+* AI job IDs
+* errors
+* processing time
+* important state transitions
+
+Never log sensitive information.
+
+============================================================
+47. TESTING
+===========
+
+This is mandatory.
+
+Create:
+
+UNIT TESTS
+
+For:
+
+* area calculations
+* wastage calculations
+* quantity calculations
+* cost calculations
+* unit conversions
+
+INTEGRATION TESTS
+
+For:
+
+* authentication
+* project creation
+* image upload
+* region persistence
+* material assignment
+* estimate generation
+* report generation
+
+E2E TEST
+
+At least one complete workflow:
+
+Register
+→ Login
+→ Create Project
+→ Upload Image
+→ Analyze
+→ Correct region
+→ Select materials
+→ Generate design
+→ Calculate measurements
+→ Calculate estimate
+→ Save
+→ Generate report
+
+Do not claim tests pass unless they actually pass.
+
+============================================================
+48. DATA VALIDATION
+===================
+
+Validate all important input.
+
+Examples:
+
+area > 0
+rate >= 0
+wastage >= 0
+coverage > 0
+quantity >= 0
+
+Prevent invalid financial calculations.
+
+============================================================
+49. FINANCIAL CALCULATION ACCURACY
+==================================
+
+Do not use floating point carelessly for currency.
+
+Use appropriate decimal arithmetic.
+
+Currency values should be rounded consistently.
+
+Never create inconsistent totals between frontend and backend.
+
+The backend must be the source of truth for financial calculations.
+
+============================================================
+50. SOURCE OF TRUTH
+===================
+
+Architecture rules:
+
+Database
+↓
+Backend/domain logic
+↓
+API
+↓
+Frontend
+
+Frontend should NOT be the authoritative source for:
+
+* costs
+* quantities
+* permissions
+* ownership
+* final measurements
+
+The backend must validate and calculate these.
+
+============================================================
+51. DESIGN SYSTEM
+=================
+
+Create reusable components.
+
+Examples:
+
+Button
+Input
+Modal
+Dialog
+Tooltip
+Card
+Badge
+Tabs
+Dropdown
+Slider
+ImageViewer
+BeforeAfterSlider
+MaterialCard
+MaterialGrid
+RegionOverlay
+ProgressStepper
+CostBreakdown
+MeasurementTable
+EstimateSummary
+ProjectCard
+EmptyState
+ErrorState
+LoadingState
+
+Do not duplicate UI logic unnecessarily.
+
+============================================================
+52. DESIGN EDITOR
+=================
+
+Create a dedicated design workspace.
+
+Suggested layout:
+
+---
+
+Top bar
+Project name | Save | Undo | Redo | Generate
+--------------------------------------------
+
+Left panel
+Regions
+
+Wall
+Windows
+Balcony
+Pillars
+Parapet
+Gate
+
+---
+
+Center
+Large house image
+
+---
+
+Right panel
+Selected region
+
+Material
+Color
+Finish
+Preview
+Cost impact
+
+---
+
+Bottom
+Estimated Cost
+Generate Design
+Compare
+-------
+
+The interface must feel like a real design tool.
+
+============================================================
+53. IMAGE EDITING / REGION UI
+=============================
+
+When a region is selected:
+
+show:
+
+Region:
+Main Wall
+
+Area:
+1,248 sq.ft
+
+Material:
+Exterior Paint
+
+Color:
+Warm White
+
+Material Cost:
+₹...
+
+Labor Cost:
+₹...
+
+Allow immediate modification.
+
+============================================================
+54. ESTIMATION DASHBOARD
+========================
+
+Create a visually clear estimation page.
+
+Show:
+
+Total estimated cost
+
+Material cost
+
+Labor cost
+
+Number of materials
+
+Total renovated area
+
+Charts where genuinely useful.
+
+Avoid decorative charts with fake data.
+
+============================================================
+55. MATERIAL COMPARISON
+=======================
+
+Provide comparison such as:
+
+Material
+Cost
+Durability
+Maintenance
+Coverage
+Recommended Usage
+
+The comparison must use real catalog data.
+
+============================================================
+56. PROJECT STATE MACHINE
+=========================
+
+Define project/design statuses.
+
+Example:
+
+DRAFT
+UPLOADED
+ANALYZING
+ANALYZED
+DESIGNING
+GENERATING
+GENERATED
+ESTIMATED
+COMPLETED
+FAILED
+
+Prevent invalid state transitions.
+
+============================================================
+57. AUTOSAVE
+============
+
+Autosave meaningful user changes.
+
+Show:
+
+Saved
+
+Saving...
+
+Unsaved changes
+
+Do not lose work when navigating.
+
+============================================================
+58. DELETE CONFIRMATION
+=======================
+
+For destructive actions:
+
+"Delete Project?"
+
+This will permanently remove project data.
+
+[Cancel]
+[Delete]
+
+Avoid accidental deletion.
+
+============================================================
+59. DEMO / DEVELOPMENT DATA
+===========================
+
+Provide seed data.
+
+Include:
+
+* sample materials
+* sample rates
+* sample project
+* sample user where appropriate for development
+
+But clearly separate seed/demo data from production.
+
+============================================================
+60. CONFIGURATION
+=================
+
+Create:
+
+.env.example
+
+Document all environment variables.
+
+Examples:
+
+DATABASE_URL
+AUTH_SECRET
+STORAGE_PROVIDER
+STORAGE_BUCKET
+AI_PROVIDER
+AI_API_KEY
+SEGMENTATION_MODEL
+VISUALIZATION_MODEL
+APP_URL
+
+Never commit secrets.
+
+============================================================
+61. PROJECT STRUCTURE
+=====================
+
+Use a clean maintainable structure.
+
+Example conceptual structure:
+
+/frontend
+/backend
+/ai
+/database
+/storage
+/tests
+/docs
+/scripts
+
+Frontend:
+
+components
+pages
+features
+hooks
+services
+lib
+types
+
+Backend:
+
+controllers
+services
+repositories
+models
+schemas
+middleware
+routes
+jobs
+utils
+
+AI:
+
+quality
+segmentation
+visualization
+providers
+
+Keep business logic separate from UI.
+
+============================================================
+62. DOCUMENTATION
+=================
+
+Create documentation explaining:
+
+1. Architecture
+2. User workflow
+3. Setup
+4. Environment variables
+5. Database
+6. API
+7. AI pipeline
+8. Measurement methodology
+9. Quantity formulas
+10. Cost formulas
+11. Limitations
+12. Testing
+13. Deployment
+
+============================================================
+63. MEASUREMENT LIMITATIONS
+===========================
+
+Be honest.
+
+The system must explicitly state that visual measurement is approximate.
+
+Potential limitations include:
+
+* camera perspective
+* unknown dimensions
+* occlusion
+* unusual architecture
+* poor image quality
+* inaccurate reference assumptions
+
+Allow optional user dimensions to improve estimates.
+
+============================================================
+64. COST LIMITATIONS
+====================
+
+Cost estimates depend on:
+
+* material rate
+* labor rate
+* location
+* market conditions
+* wastage
+* actual contractor quotation
+
+Therefore:
+
+"Estimated cost is advisory and should be verified with local suppliers/contractors."
+
+============================================================
+65. PRIVACY
+===========
+
+Because users upload photographs of their homes:
+
+* secure image access
+* use authorization checks
+* don't expose private image URLs unnecessarily
+* allow project deletion
+* document storage behavior
+
+============================================================
+66. UX MICROCOPY
+================
+
+Use human language.
+
+Avoid:
+
+"Execute segmentation pipeline."
+
+Prefer:
+
+"Analyzing your home's exterior..."
+
+Avoid:
+
+"Invalid ROI."
+
+Prefer:
+
+"We couldn't identify a usable area here. Try adjusting the selection."
+
+============================================================
+67. NO PLACEHOLDER FUNCTIONALITY
+================================
+
+This is extremely important.
+
+Do NOT leave:
+
+* TODO
+* FIXME
+* Coming Soon
+* fake API calls
+* fake generated images
+* fake calculations
+* fake charts
+* hardcoded final estimates
+* disabled buttons pretending to work
+* console-only functionality
+
+unless explicitly marked as an optional future feature.
+
+If something cannot be implemented, explain it clearly and provide the best real fallback.
+
+============================================================
+68. IMPLEMENTATION ORDER
+========================
+
+Do NOT attempt to blindly generate the entire codebase in one giant response.
+
+Work systematically.
+
+PHASE 1
+Architecture
+
+PHASE 2
+Repository structure
+
+PHASE 3
+Database schema and migrations
+
+PHASE 4
+Authentication
+
+PHASE 5
+Project management
+
+PHASE 6
+Image upload/storage
+
+PHASE 7
+Image quality analysis
+
+PHASE 8
+Structure detection
+
+PHASE 9
+Region correction editor
+
+PHASE 10
+Material catalog
+
+PHASE 11
+Design editor
+
+PHASE 12
+AI visualization
+
+PHASE 13
+Measurement engine
+
+PHASE 14
+Quantity engine
+
+PHASE 15
+Cost engine
+
+PHASE 16
+Design comparison
+
+PHASE 17
+Report generation
+
+PHASE 18
+Testing
+
+PHASE 19
+Performance/security
+
+PHASE 20
+Deployment
+
+============================================================
+69. CRITICAL RULE FOR EACH PHASE
+================================
+
+Before moving to the next phase:
+
+1. Implement it.
+2. Test it.
+3. Check integration.
+4. Fix errors.
+5. Verify edge cases.
+6. Only then continue.
+
+Never build a later feature on top of broken earlier functionality.
+
+============================================================
+70. REQUIRED OUTPUT FROM YOU
+============================
+
+At the beginning, DO NOT immediately dump thousands of lines of code.
+
+First provide:
+
+A. Complete system architecture
+B. Recommended tech stack with justification
+C. AI architecture
+D. Database ER/schema
+E. API architecture
+F. Folder structure
+G. Frontend architecture
+H. Security architecture
+I. Deployment architecture
+J. Complete implementation roadmap
+K. Risk analysis
+L. AI limitations and fallback strategy
+
+Then begin implementation.
+
+============================================================
+71. TECHNOLOGY SELECTION
+========================
+
+Choose technologies based on:
+
+* reliability
+* maintainability
+* AI integration
+* image processing
+* performance
+* developer experience
+* deployment simplicity
+* long-term extensibility
+
+Do not choose technologies merely because they are trendy.
+
+Before deciding, explain why each major technology is being selected.
+
+Possible categories:
+
+Frontend:
+modern React-based framework
+
+Backend:
+TypeScript/Python depending on AI requirements
+
+Database:
+PostgreSQL or equivalent relational database
+
+Object storage:
+S3-compatible storage
+
+AI:
+appropriate segmentation + image editing/generation models
+
+Background jobs:
+queue/job system where necessary
+
+PDF:
+reliable server-side PDF generation
+
+Testing:
+unit + integration + E2E
+
+You are responsible for making the final technology decision.
+
+============================================================
+72. AI MODEL SELECTION
+======================
+
+Do not blindly choose a model.
+
+For each AI capability explain:
+
+* model/provider
+* input
+* output
+* latency
+* cost
+* accuracy
+* limitations
+* fallback
+
+Capabilities:
+
+1. Image quality
+2. Building segmentation
+3. Region classification
+4. Material visualization
+5. Optional design recommendations
+
+Prefer deterministic CV techniques when AI generation is unnecessary.
+
+============================================================
+73. ACCURACY REQUIREMENT
+========================
+
+Accuracy is more important than flashy AI.
+
+For measurement:
+
+Never claim architectural-grade accuracy.
+
+For visualization:
+
+Prefer structure preservation over artistic creativity.
+
+For costing:
+
+Prefer transparent formulas over black-box prediction.
+
+For region detection:
+
+Show confidence and allow correction.
+
+============================================================
+74. SECURITY + AUTHORIZATION MODEL
+==================================
+
+Every project belongs to a user.
+
+Every API request that accesses project data must verify ownership.
+
+Example:
+
+User A cannot access:
+
+/projects/User-B-project-id
+
+even if they know the ID.
+
+Do this server-side.
+
+============================================================
+75. DATABASE TRANSACTIONS
+=========================
+
+Use transactions for multi-step operations such as:
+
+Creating design
+Saving material assignments
+Creating estimate
+Creating estimate items
+
+Avoid partially saved inconsistent states.
+
+============================================================
+76. API IDEMPOTENCY
+===================
+
+Where repeated requests could cause duplicate operations, design appropriate idempotency.
+
+Especially:
+
+* report generation
+* AI jobs
+* project creation
+* payment-like operations if added later
+
+============================================================
+77. CACHING
+===========
+
+Cache where useful:
+
+* material catalog
+* static metadata
+* generated thumbnails
+
+Do not cache user-specific financial results incorrectly.
+
+Invalidate cache when material rates change.
+
+============================================================
+78. IMAGE PROCESSING
+====================
+
+Do not unnecessarily send huge original files to every service.
+
+Implement:
+
+* validation
+* resizing
+* compression
+* thumbnails
+* optimized preview
+
+Keep original where necessary.
+
+============================================================
+79. DESIGN DATA MODEL
+=====================
+
+A design must represent:
+
+Design
+├── Project
+├── Region Assignments
+├── Material selections
+├── Color selections
+├── Visualization output
+├── Measurements
+├── Quantities
+└── Estimate
+
+Changing Design A must never accidentally change Design B.
+
+============================================================
+80. COST RECALCULATION
+======================
+
+When any of these changes:
+
+* material
+* quantity
+* rate
+* wastage
+* labor rate
+
+recalculate dependent values.
+
+Avoid stale totals.
+
+============================================================
+81. REPORT CONSISTENCY
+======================
+
+The PDF report must use the same authoritative backend data as the UI.
+
+Do not generate a report from stale frontend state.
+
+Before generating report:
+
+* validate project
+* validate design
+* validate estimate
+* ensure required images exist
+
+============================================================
+82. FINAL QUALITY BAR
+=====================
+
+Before declaring the project complete, perform a complete audit.
+
+Check every requirement:
+
+[ ] Image upload
+[ ] Image validation
+[ ] Structure detection
+[ ] Region correction
+[ ] Material catalog
+[ ] Material assignment
+[ ] Multiple designs
+[ ] AI visualization
+[ ] Original vs redesigned
+[ ] Surface estimation
+[ ] User measurements
+[ ] Quantity calculation
+[ ] Wastage
+[ ] Material cost
+[ ] Labor cost
+[ ] Rate editing
+[ ] Automatic recalculation
+[ ] Project saving
+[ ] Project re-editing
+[ ] Multi-user isolation
+[ ] Report generation
+[ ] PDF download
+[ ] Error handling
+[ ] Loading states
+[ ] Authentication
+[ ] Authorization
+[ ] Responsive UI
+[ ] Accessibility
+[ ] Testing
+[ ] Documentation
+[ ] Deployment configuration
+
+============================================================
+83. FINAL DEMO SCENARIO
+=======================
+
+The completed system must successfully demonstrate:
+
+1. User registers.
+2. User logs in.
+3. User creates "Modern Villa Renovation".
+4. User uploads a real exterior house image.
+5. System validates image.
+6. System detects walls/windows/balcony/pillars/etc.
+7. User reviews detections.
+8. User corrects one region.
+9. User opens Design Studio.
+10. User assigns:
+
+    * paint to walls
+    * stone to pillars
+    * glass railing to balcony
+11. User generates visualization.
+12. System produces redesigned version of the same house.
+13. User compares before/after.
+14. System estimates surface areas.
+15. User optionally enters reference measurements.
+16. System recalculates measurements.
+17. System calculates material quantities.
+18. System adds wastage.
+19. System calculates material cost.
+20. System calculates labor cost.
+21. System shows transparent total.
+22. User changes material rate.
+23. Total updates.
+24. User creates Design B.
+25. User compares Design A and B.
+26. User saves preferred design.
+27. User reopens project.
+28. All previous data is still available.
+29. User generates PDF.
+30. PDF contains correct images, materials, quantities and costs.
+
+============================================================
+84. IMPORTANT BEHAVIOR
+======================
+
+When generating code:
+
+* write production-quality code
+* use TypeScript/Python typing appropriately
+* avoid unnecessary abstraction
+* avoid duplicated logic
+* use clear naming
+* use environment variables
+* validate inputs
+* handle errors
+* write tests
+* document non-obvious logic
+
+When making architectural decisions, explain the trade-offs briefly.
+
+When you find ambiguity, choose a sensible engineering solution consistent with the requirements and clearly state the assumption.
+
+Do not repeatedly ask unnecessary questions.
+
+============================================================
+85. FIRST RESPONSE
+==================
+
+Your FIRST response should NOT be a giant code dump.
+
+Instead, provide:
+
+1. Executive architecture
+2. Exact technology stack
+3. Why each technology was selected
+4. Complete system architecture diagram
+5. AI pipeline
+6. Database schema
+7. API design
+8. Frontend route map
+9. Folder structure
+10. Development phases
+11. Testing strategy
+12. Deployment plan
+13. Major risks
+14. AI limitations
+15. Implementation starting point
+
+Then begin Phase 1.
+
+============================================================
+86. FINAL PRINCIPLE
+===================
+
+Build this as a REAL SOFTWARE PRODUCT.
+
+The goal is not:
+
+"Make something that looks impressive."
+
+The goal is:
+
+"Build something that actually works end-to-end, satisfies every stated requirement, handles failures gracefully, produces transparent calculations, preserves user data, and can be demonstrated confidently."
+
+Prioritize:
+
+FUNCTIONALITY
+
+>
+
+ACCURACY
+
+>
+
+RELIABILITY
+
+>
+
+SECURITY
+
+>
+
+USABILITY
+
+>
+
+PERFORMANCE
+
+>
+
+VISUAL POLISH
+
+Do not sacrifice correctness for visual effects.
+
+Start by producing the complete architecture and implementation plan.

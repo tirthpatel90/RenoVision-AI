@@ -1,0 +1,2002 @@
+     1→You are acting as a SENIOR SOFTWARE ARCHITECT, FULL-STACK ENGINEER, AI/ML ENGINEER, COMPUTER VISION ENGINEER, UI/UX DESIGNER, DATABASE ARCHITECT, DEVOPS ENGINEER and QA ENGINEER.
+     2→
+     3→Your task is to DESIGN AND IMPLEMENT A COMPLETE, PRODUCTION-QUALITY, FULLY FUNCTIONAL web application called:
+     4→
+     5→# AI-Based Exterior House Renovation & Cost Estimation System
+     6→
+     7→This is NOT a UI mockup.
+     8→This is NOT a prototype with fake buttons.
+     9→This is NOT a static frontend.
+    10→This is NOT a simple image generator.
+    11→
+    12→Build a complete end-to-end working application in which every major feature is actually connected and functional.
+    13→
+    14→The final application must satisfy the complete requirements below.
+    15→
+    16→============================================================
+    17→
+    18→1. PRODUCT OBJECTIVE
+    19→   ============================================================
+    20→
+    21→The platform is a pre-construction exterior renovation planning assistant.
+    22→
+    23→A homeowner should be able to:
+    24→
+    25→1. Upload a photograph of their residential building exterior.
+    26→2. Validate whether the image is usable.
+    27→3. Detect major exterior structural regions.
+    28→4. Review and correct detected regions.
+    29→5. Select materials and design preferences.
+    30→6. Apply different materials to different regions.
+    31→7. Generate a realistic redesigned version of their ACTUAL HOUSE.
+    32→8. Preserve the original building geometry and structure as much as possible.
+    33→9. Estimate surface areas.
+    34→10. Calculate material quantities.
+    35→11. Calculate wastage.
+    36→12. Calculate labor requirements/costs.
+    37→13. Calculate material costs.
+    38→14. Calculate total renovation cost.
+    39→15. Modify material and labor rates.
+    40→16. Instantly recalculate estimates.
+    41→17. Create and compare multiple design concepts.
+    42→18. Save projects.
+    43→19. Re-open and edit projects.
+    44→20. Generate a professional downloadable renovation report.
+    45→
+    46→The application must be usable by non-technical homeowners.
+    47→
+    48→============================================================
+    49→2. IMPORTANT ENGINEERING PRINCIPLE
+    50→==================================
+    51→
+    52→DO NOT build fake functionality.
+    53→
+    54→Every button, form, API endpoint, database operation, calculation, upload flow, design operation, save operation and report-generation operation must actually work.
+    55→
+    56→If a sophisticated AI capability cannot be implemented locally with acceptable reliability, use a REAL external AI/API integration where appropriate, but isolate it behind a clean service layer.
+    57→
+    58→Never pretend that a feature works when it is mocked.
+    59→
+    60→If a feature requires an API key:
+    61→
+    62→* implement the real integration
+    63→* provide .env.example
+    64→* provide setup instructions
+    65→* provide graceful fallback behavior
+    66→* clearly separate development/demo fallback from production behavior
+    67→
+    68→Do not hardcode API keys.
+    69→
+    70→============================================================
+    71→3. REQUIRED PRODUCT SCOPE
+    72→=========================
+    73→
+    74→The system is specifically for:
+    75→
+    76→* residential buildings
+    77→* low-rise independent houses
+    78→* bungalows
+    79→* small residential apartments
+    80→
+    81→Only exterior renovation is included.
+    82→
+    83→DO NOT implement:
+    84→
+    85→* interior design
+    86→* structural engineering calculations
+    87→* structural safety certification
+    88→* legally binding construction estimates
+    89→* professional architectural drawing generation
+    90→
+    91→Clearly communicate that cost estimates are advisory.
+    92→
+    93→============================================================
+    94→4. COMPLETE USER WORKFLOW
+    95→=========================
+    96→
+    97→Implement this exact high-level workflow:
+    98→
+    99→LANDING PAGE
+   100→↓
+   101→AUTHENTICATION
+   102→↓
+   103→USER DASHBOARD
+   104→↓
+   105→CREATE PROJECT
+   106→↓
+   107→UPLOAD HOUSE IMAGE
+   108→↓
+   109→IMAGE QUALITY ANALYSIS
+   110→↓
+   111→EXTERIOR STRUCTURE DETECTION
+   112→↓
+   113→REGION REVIEW / CORRECTION
+   114→↓
+   115→DESIGN STUDIO
+   116→↓
+   117→MATERIAL SELECTION
+   118→↓
+   119→REGION-SPECIFIC MATERIAL APPLICATION
+   120→↓
+   121→AI REDESIGN / VISUALIZATION
+   122→↓
+   123→BEFORE / AFTER COMPARISON
+   124→↓
+   125→SURFACE AREA ESTIMATION
+   126→↓
+   127→MATERIAL QUANTITY CALCULATION
+   128→↓
+   129→WASTAGE CALCULATION
+   130→↓
+   131→COST ESTIMATION
+   132→↓
+   133→RATE EDITING
+   134→↓
+   135→DESIGN COMPARISON
+   136→↓
+   137→SAVE PROJECT
+   138→↓
+   139→GENERATE REPORT
+   140→↓
+   141→DOWNLOAD / SHARE REPORT
+   142→
+   143→Every stage must be connected to the next stage using real application state and persistent data.
+   144→
+   145→============================================================
+   146→5. UI/UX REQUIREMENTS
+   147→=====================
+   148→
+   149→Create a PREMIUM, MODERN, PROFESSIONAL UI.
+   150→
+   151→Do NOT create a generic admin dashboard.
+   152→
+   153→The visual experience should feel like a modern combination of:
+   154→
+   155→* architectural visualization software
+   156→* interior/exterior design platform
+   157→* construction planning tool
+   158→* modern SaaS application
+   159→
+   160→The UI must prioritize:
+   161→
+   162→* clarity
+   163→* visual hierarchy
+   164→* large imagery
+   165→* minimal clutter
+   166→* excellent spacing
+   167→* responsive design
+   168→* smooth transitions
+   169→* intuitive navigation
+   170→* clear progress indicators
+   171→* professional typography
+   172→* accessible controls
+   173→* mobile/tablet/desktop responsiveness
+   174→
+   175→Avoid:
+   176→
+   177→* excessive gradients
+   178→* excessive glassmorphism
+   179→* random animations
+   180→* huge blocks of text
+   181→* unnecessary cards everywhere
+   182→* tiny buttons
+   183→* confusing navigation
+   184→* fake charts
+   185→* fake statistics
+   186→* placeholder content in production screens
+   187→
+   188→Use real data everywhere.
+   189→
+   190→============================================================
+   191→6. LANDING PAGE
+   192→===============
+   193→
+   194→Create a polished landing page.
+   195→
+   196→Hero message:
+   197→
+   198→"See Your Home's Future Before You Renovate."
+   199→
+   200→Supporting message should explain:
+   201→
+   202→Upload your home's exterior, explore realistic renovation concepts, understand required materials and estimate your renovation budget before construction begins.
+   203→
+   204→Primary CTA:
+   205→
+   206→"Start Your Renovation"
+   207→
+   208→Secondary CTA:
+   209→
+   210→"Explore Demo"
+   211→
+   212→Include sections for:
+   213→
+   214→* How it works
+   215→* AI visualization
+   216→* Material planning
+   217→* Cost estimation
+   218→* Before/after comparison
+   219→* Why use the platform
+   220→* Limitations/disclaimer
+   221→* Footer
+   222→
+   223→The landing page must communicate the product in seconds.
+   224→
+   225→============================================================
+   226→7. AUTHENTICATION
+   227→=================
+   228→
+   229→Implement proper authentication.
+   230→
+   231→Required:
+   232→
+   233→* Sign up
+   234→* Login
+   235→* Logout
+   236→* Password validation
+   237→* Session management
+   238→* Protected routes
+   239→* User-specific projects
+   240→
+   241→Never expose another user's projects.
+   242→
+   243→If using OAuth, structure it properly.
+   244→
+   245→If using email/password:
+   246→
+   247→* securely hash passwords
+   248→* never store plaintext passwords
+   249→* validate credentials server-side
+   250→
+   251→============================================================
+   252→8. USER DASHBOARD
+   253→=================
+   254→
+   255→Dashboard must contain:
+   256→
+   257→* Welcome section
+   258→* Create New Project
+   259→* Recent Projects
+   260→* Draft Projects
+   261→* Completed Projects
+   262→* Last edited time
+   263→* Project preview
+   264→* Estimated cost
+   265→* Project progress/status
+   266→
+   267→Each project must be clickable.
+   268→
+   269→Users must be able to:
+   270→
+   271→* open
+   272→* edit
+   273→* rename
+   274→* duplicate
+   275→* delete
+   276→* continue
+   277→* generate report
+   278→
+   279→Implement confirmation dialogs for destructive operations.
+   280→
+   281→============================================================
+   282→9. PROJECT CREATION
+   283→===================
+   284→
+   285→Allow user to create:
+   286→
+   287→Project Name
+   288→Optional Description
+   289→
+   290→Then upload exterior image.
+   291→
+   292→Supported:
+   293→
+   294→* JPG
+   295→* JPEG
+   296→* PNG
+   297→
+   298→Validate:
+   299→
+   300→* MIME type
+   301→* file size
+   302→* dimensions
+   303→* corrupted files
+   304→* unsupported files
+   305→
+   306→Do NOT trust client-side validation alone.
+   307→
+   308→Validate again on server.
+   309→
+   310→============================================================
+   311→10. IMAGE QUALITY ANALYSIS
+   312→==========================
+   313→
+   314→After upload, analyze whether the image is suitable.
+   315→
+   316→Check:
+   317→
+   318→* resolution
+   319→* blur
+   320→* brightness
+   321→* contrast
+   322→* building visibility
+   323→* exterior orientation
+   324→* excessive obstruction
+   325→* extreme perspective
+   326→* whether a building is actually present
+   327→
+   328→Show meaningful feedback.
+   329→
+   330→Example:
+   331→
+   332→Image Analysis
+   333→
+   334→✓ Resolution acceptable
+   335→✓ Building detected
+   336→✓ Exterior view detected
+   337→✓ Lighting acceptable
+   338→⚠ Moderate perspective distortion
+   339→
+   340→Then:
+   341→
+   342→"Continue"
+   343→
+   344→or:
+   345→
+   346→"Upload Another Image"
+   347→
+   348→If confidence is low, explain why.
+   349→
+   350→Never silently continue with unusable images.
+   351→
+   352→============================================================
+   353→11. BUILDING STRUCTURE DETECTION
+   354→================================
+   355→
+   356→Detect major exterior components:
+   357→
+   358→* main walls
+   359→* windows
+   360→* balconies
+   361→* pillars / columns
+   362→* parapet walls
+   363→* gate areas
+   364→* roof edges
+   365→
+   366→Create a mapped representation of the building surface.
+   367→
+   368→Use appropriate computer vision / segmentation technology.
+   369→
+   370→The architecture should allow different models to be substituted later.
+   371→
+   372→For each detected region store:
+   373→
+   374→* region ID
+   375→* type
+   376→* mask / polygon
+   377→* bounding box where appropriate
+   378→* confidence score
+   379→* estimated area
+   380→* editable status
+   381→
+   382→Example:
+   383→
+   384→Wall
+   385→Confidence: 96%
+   386→
+   387→Window
+   388→Confidence: 94%
+   389→
+   390→Balcony
+   391→Confidence: 83%
+   392→
+   393→Gate
+   394→Confidence: 67%
+   395→
+   396→============================================================
+   397→12. REGION REVIEW AND MANUAL CORRECTION
+   398→=======================================
+   399→
+   400→This feature is mandatory.
+   401→
+   402→Display the original image with detected regions as overlays.
+   403→
+   404→Allow user to:
+   405→
+   406→* select region
+   407→* rename region
+   408→* move/edit region
+   409→* resize region
+   410→* add region
+   411→* delete region
+   412→* adjust polygon/mask
+   413→* change region type
+   414→* accept/reject detection
+   415→
+   416→Provide:
+   417→
+   418→Undo
+   419→Redo
+   420→Reset Detection
+   421→
+   422→The user's corrections must be persisted.
+   423→
+   424→Do NOT make the correction tool visually fake.
+   425→
+   426→============================================================
+   427→13. MATERIAL CATALOG
+   428→====================
+   429→
+   430→Build a real material catalog.
+   431→
+   432→Categories:
+   433→
+   434→1. Paint
+   435→2. Stone Cladding
+   436→3. Tiles
+   437→4. Texture Finish
+   438→5. Glass Railing
+   439→6. Metal Railing
+   440→7. Panels
+   441→
+   442→Each material should have structured data.
+   443→
+   444→Example:
+   445→
+   446→Material:
+   447→Premium Exterior Acrylic Paint
+   448→
+   449→Fields:
+   450→
+   451→* id
+   452→* name
+   453→* category
+   454→* description
+   455→* image/thumbnail
+   456→* finish
+   457→* color options
+   458→* unit
+   459→* coverage
+   460→* wastage percentage
+   461→* material rate
+   462→* labor rate
+   463→* durability rating
+   464→* maintenance rating
+   465→* suitable surfaces
+   466→
+   467→Do not hardcode material information directly into UI components.
+   468→
+   469→Store materials in the database.
+   470→
+   471→============================================================
+   472→14. MATERIAL SELECTION
+   473→======================
+   474→
+   475→User must be able to apply different materials to different parts.
+   476→
+   477→Example:
+   478→
+   479→Walls → Paint
+   480→Pillars → Stone
+   481→Balcony → Glass Railing
+   482→Parapet → Texture
+   483→Gate → Metal
+   484→
+   485→UI should make the mapping visually obvious.
+   486→
+   487→Allow:
+   488→
+   489→* apply
+   490→* replace
+   491→* remove
+   492→* duplicate assignment
+   493→* save combination
+   494→
+   495→============================================================
+   496→15. MATERIAL INFORMATION
+   497→========================
+   498→
+   499→When user selects a material, show:
+   500→
+   501→* appearance
+   502→* approximate cost
+   503→* coverage
+   504→* durability
+   505→* maintenance
+   506→* recommended usage
+   507→* advantages
+   508→* limitations
+   509→
+   510→The system should help users understand material selection instead of simply showing names.
+   511→
+   512→============================================================
+   513→16. DESIGN CONCEPTS
+   514→===================
+   515→
+   516→Users should be able to create multiple design concepts.
+   517→
+   518→Example:
+   519→
+   520→Modern
+   521→Luxury
+   522→Minimal
+   523→Contemporary
+   524→
+   525→But these are not mandatory fixed categories.
+   526→
+   527→Allow users to create:
+   528→
+   529→Design A
+   530→Design B
+   531→Design C
+   532→
+   533→Each design stores its own:
+   534→
+   535→* region/material assignments
+   536→* colors
+   537→* configuration
+   538→* generated image
+   539→* measurements
+   540→* estimate
+   541→
+   542→Switching designs must load the correct state.
+   543→
+   544→============================================================
+   545→17. AI VISUALIZATION
+   546→====================
+   547→
+   548→This is one of the most important features.
+   549→
+   550→The system must generate a redesigned image based on the user's ACTUAL uploaded house.
+   551→
+   552→The output should:
+   553→
+   554→* preserve building structure
+   555→* preserve windows
+   556→* preserve balconies
+   557→* preserve roof geometry
+   558→* preserve major architectural proportions
+   559→* realistically apply selected colors
+   560→* realistically apply selected textures
+   561→* realistically apply selected materials
+   562→
+   563→Do NOT simply generate an unrelated beautiful house.
+   564→
+   565→The AI pipeline should conceptually be:
+   566→
+   567→Original Image
+   568→↓
+   569→Structure Detection
+   570→↓
+   571→Region Segmentation
+   572→↓
+   573→Material Mapping
+   574→↓
+   575→Controlled Image Transformation
+   576→↓
+   577→Structure-Preserved Visualization
+   578→
+   579→If using image generation APIs, use image editing / inpainting / conditioning methods that preserve structure where possible.
+   580→
+   581→Create a dedicated VisualizationService.
+   582→
+   583→Do not place AI provider logic directly inside controllers.
+   584→
+   585→============================================================
+   586→18. AI JOB PROCESSING
+   587→=====================
+   588→
+   589→AI generation may take time.
+   590→
+   591→Do not block the entire HTTP request for long-running operations.
+   592→
+   593→Implement a job-based architecture where appropriate.
+   594→
+   595→States:
+   596→
+   597→QUEUED
+   598→PROCESSING
+   599→COMPLETED
+   600→FAILED
+   601→
+   602→Frontend should poll or use WebSocket/SSE where appropriate.
+   603→
+   604→Display progress:
+   605→
+   606→Analyzing house
+   607→✓
+   608→Preparing surface map
+   609→✓
+   610→Applying materials
+   611→●
+   612→Generating visualization
+   613→○
+   614→Finalizing image
+   615→○
+   616→
+   617→If generation fails:
+   618→
+   619→* show useful error
+   620→* allow retry
+   621→* preserve previous design
+   622→* do not corrupt project state
+   623→
+   624→============================================================
+   625→19. BEFORE / AFTER VIEW
+   626→=======================
+   627→
+   628→Implement an excellent comparison UI.
+   629→
+   630→Include:
+   631→
+   632→* side-by-side comparison
+   633→* before/after slider
+   634→
+   635→The slider must work smoothly.
+   636→
+   637→Allow:
+   638→
+   639→Original
+   640→vs
+   641→Design A
+   642→
+   643→Original
+   644→vs
+   645→Design B
+   646→
+   647→Design A
+   648→vs
+   649→Design B
+   650→
+   651→============================================================
+   652→20. SURFACE AREA ESTIMATION
+   653→===========================
+   654→
+   655→Estimate:
+   656→
+   657→* wall surface area
+   658→* balcony surface area
+   659→* pillar surface area
+   660→* railing length/area
+   661→* cladding area
+   662→
+   663→Measurement should support:
+   664→
+   665→1. visual estimation
+   666→2. reference assumptions
+   667→3. optional user measurements
+   668→
+   669→For example:
+   670→
+   671→User enters main door:
+   672→
+   673→Width = 3.5 ft
+   674→Height = 7 ft
+   675→
+   676→Use that as a reference scale where appropriate.
+   677→
+   678→Clearly indicate:
+   679→
+   680→"Estimated"
+   681→
+   682→not:
+   683→
+   684→"Exact"
+   685→
+   686→============================================================
+   687→21. MEASUREMENT CONFIDENCE
+   688→==========================
+   689→
+   690→Every automatically estimated measurement should have confidence/quality information where practical.
+   691→
+   692→Example:
+   693→
+   694→Wall Area
+   695→1,248 sq.ft
+   696→Confidence: Moderate
+   697→
+   698→Window deduction
+   699→184 sq.ft
+   700→Confidence: High
+   701→
+   702→Net Paint Area
+   703→1,064 sq.ft
+   704→
+   705→Allow user corrections.
+   706→
+   707→============================================================
+   708→22. QUANTITY CALCULATION ENGINE
+   709→===============================
+   710→
+   711→Create a dedicated calculation engine.
+   712→
+   713→Do NOT put formulas throughout frontend components.
+   714→
+   715→All formulas should live in a reusable backend/domain service.
+   716→
+   717→For paint:
+   718→
+   719→Net Area
+   720→÷ Coverage
+   721→==========
+   722→
+   723→Base Quantity
+   724→
+   725→Then:
+   726→
+   727→Base Quantity
+   728→+
+   729→Wastage
+   730→=======
+   731→
+   732→Final Quantity
+   733→
+   734→For tiles:
+   735→
+   736→Surface Area
+   737→÷ Tile Coverage
+   738→+
+   739→Wastage
+   740→
+   741→For stone:
+   742→
+   743→Cladding Area
+   744→+
+   745→Wastage
+   746→
+   747→For railing:
+   748→
+   749→Estimated Length
+   750→× rate per running foot
+   751→
+   752→All calculations must use proper units.
+   753→
+   754→============================================================
+   755→23. UNIT HANDLING
+   756→=================
+   757→
+   758→Support appropriate units:
+   759→
+   760→* sq.ft
+   761→* sq.m
+   762→* ft
+   763→* m
+   764→* L
+   765→* kg
+   766→* pieces
+   767→* boxes where appropriate
+   768→
+   769→Internally normalize units where useful.
+   770→
+   771→Avoid mixing units incorrectly.
+   772→
+   773→Provide conversion utilities.
+   774→
+   775→============================================================
+   776→24. WASTAGE
+   777→===========
+   778→
+   779→Wastage must be explicit.
+   780→
+   781→Example:
+   782→
+   783→Surface:
+   784→1,000 sq.ft
+   785→
+   786→Wastage:
+   787→10%
+   788→
+   789→Required:
+   790→1,100 sq.ft
+   791→
+   792→Allow material-specific wastage percentages.
+   793→
+   794→Do not silently apply arbitrary values.
+   795→
+   796→Display assumptions.
+   797→
+   798→============================================================
+   799→25. COST ENGINE
+   800→===============
+   801→
+   802→Create a dedicated CostEstimationService.
+   803→
+   804→For every item calculate:
+   805→
+   806→Material Quantity
+   807→×
+   808→Material Rate
+   809→=============
+   810→
+   811→Material Cost
+   812→
+   813→Material Quantity / Area
+   814→×
+   815→Labor Rate
+   816→==========
+   817→
+   818→Labor Cost
+   819→
+   820→Then:
+   821→
+   822→# Category Total
+   823→
+   824→Material Cost + Labor Cost
+   825→
+   826→# Grand Total
+   827→
+   828→Sum of all category totals
+   829→
+   830→============================================================
+   831→26. COST BREAKDOWN
+   832→==================
+   833→
+   834→Show transparent pricing.
+   835→
+   836→Example:
+   837→
+   838→PAINT
+   839→
+   840→Material
+   841→₹42,000
+   842→
+   843→Labor
+   844→₹18,000
+   845→
+   846→Subtotal
+   847→₹60,000
+   848→
+   849→STONE CLADDING
+   850→
+   851→Material
+   852→₹1,15,000
+   853→
+   854→Labor
+   855→₹48,000
+   856→
+   857→Subtotal
+   858→₹1,63,000
+   859→
+   860→TOTAL
+   861→
+   862→Material:
+   863→₹2,39,000
+   864→
+   865→Labor:
+   866→₹82,000
+   867→
+   868→Estimated Total:
+   869→₹3,21,000
+   870→
+   871→Never hide the calculation.
+   872→
+   873→============================================================
+   874→27. EDITABLE RATES
+   875→==================
+   876→
+   877→Users must be able to edit:
+   878→
+   879→* material rates
+   880→* labor rates
+   881→* wastage
+   882→* coverage assumptions where permitted
+   883→
+   884→When rate changes:
+   885→
+   886→recalculate estimate immediately.
+   887→
+   888→Example:
+   889→
+   890→Old:
+   891→₹3,21,000
+   892→
+   893→New:
+   894→₹3,63,000
+   895→
+   896→Difference:
+   897→+₹42,000
+   898→
+   899→Show what caused the change.
+   900→
+   901→============================================================
+   902→28. COST RANGE
+   903→==============
+   904→
+   905→Where justified, provide:
+   906→
+   907→Low estimate
+   908→Expected estimate
+   909→High estimate
+   910→
+   911→Clearly explain assumptions.
+   912→
+   913→Never present uncertain AI estimates as guaranteed prices.
+   914→
+   915→============================================================
+   916→29. DESIGN COMPARISON
+   917→=====================
+   918→
+   919→Allow comparison of multiple designs.
+   920→
+   921→Compare:
+   922→
+   923→* preview
+   924→* materials
+   925→* quantities
+   926→* material cost
+   927→* labor cost
+   928→* total cost
+   929→* surface area
+   930→
+   931→Example:
+   932→
+   933→Design A
+   934→₹3.2L
+   935→
+   936→Design B
+   937→₹4.8L
+   938→
+   939→Design C
+   940→₹5.4L
+   941→
+   942→Allow user to select one as preferred design.
+   943→
+   944→============================================================
+   945→30. PROJECT PERSISTENCE
+   946→=======================
+   947→
+   948→Projects must persist in the database.
+   949→
+   950→Save:
+   951→
+   952→* project metadata
+   953→* original image
+   954→* processed image
+   955→* detected regions
+   956→* manual corrections
+   957→* material catalog selections
+   958→* design concepts
+   959→* generated images
+   960→* measurements
+   961→* quantities
+   962→* cost estimates
+   963→* custom rates
+   964→* report metadata
+   965→
+   966→Users must be able to close the browser and return later.
+   967→
+   968→Autosave important state.
+   969→
+   970→============================================================
+   971→31. VERSIONING
+   972→==============
+   973→
+   974→Where practical, maintain design versions.
+   975→
+   976→Example:
+   977→
+   978→Design v1
+   979→Design v2
+   980→Design v3
+   981→
+   982→Allow user to:
+   983→
+   984→* view
+   985→* restore
+   986→* duplicate
+   987→
+   988→Do not destroy previous design accidentally.
+   989→
+   990→============================================================
+   991→32. REPORT GENERATION
+   992→=====================
+   993→
+   994→Generate a professional downloadable PDF report.
+   995→
+   996→The report must include:
+   997→
+   998→1. Project name
+   999→2. Original image
+  1000→3. Redesigned image
+  1001→4. Selected materials
+  1002→5. Surface measurements
+  1003→6. Quantity calculations
+  1004→7. Wastage assumptions
+  1005→8. Material costs
+  1006→9. Labor costs
+  1007→10. Category totals
+  1008→11. Grand total
+  1009→12. Rate assumptions
+  1010→13. Measurement assumptions
+  1011→14. Limitations
+  1012→15. Advisory disclaimer
+  1013→
+  1014→The report should look professional enough to discuss with a contractor.
+  1015→
+  1016→============================================================
+  1017→33. REPORT DESIGN
+  1018→=================
+  1019→
+  1020→PDF structure:
+  1021→
+  1022→COVER
+  1023→Project name
+  1024→Date
+  1025→Hero redesigned image
+  1026→
+  1027→PROJECT OVERVIEW
+  1028→Original image
+  1029→Design image
+  1030→
+  1031→DESIGN SPECIFICATION
+  1032→Regions
+  1033→Materials
+  1034→Finishes
+  1035→
+  1036→MEASUREMENTS
+  1037→Surface areas
+  1038→Confidence
+  1039→
+  1040→MATERIAL QUANTITIES
+  1041→Quantity
+  1042→Coverage
+  1043→Wastage
+  1044→
+  1045→COST ESTIMATE
+  1046→Materials
+  1047→Labor
+  1048→Category totals
+  1049→Grand total
+  1050→
+  1051→ASSUMPTIONS
+  1052→
+  1053→LIMITATIONS
+  1054→
+  1055→DISCLAIMER
+  1056→
+  1057→============================================================
+  1058→34. DATABASE
+  1059→============
+  1060→
+  1061→Use a proper relational database.
+  1062→
+  1063→At minimum design entities for:
+  1064→
+  1065→users
+  1066→projects
+  1067→images
+  1068→detected_regions
+  1069→materials
+  1070→material_variants
+  1071→designs
+  1072→design_region_assignments
+  1073→measurements
+  1074→quantity_calculations
+  1075→estimates
+  1076→estimate_items
+  1077→reports
+  1078→
+  1079→Use proper:
+  1080→
+  1081→* foreign keys
+  1082→* indexes
+  1083→* constraints
+  1084→* timestamps
+  1085→* cascading behavior where appropriate
+  1086→* soft deletion where useful
+  1087→
+  1088→Do not store everything in one JSON blob.
+  1089→
+  1090→Use normalized relational structures for core business data.
+  1091→
+  1092→============================================================
+  1093→35. API ARCHITECTURE
+  1094→====================
+  1095→
+  1096→Create clean REST APIs or another well-structured API architecture.
+  1097→
+  1098→At minimum:
+  1099→
+  1100→AUTH
+  1101→
+  1102→POST /auth/register
+  1103→POST /auth/login
+  1104→POST /auth/logout
+  1105→GET /auth/me
+  1106→
+  1107→PROJECTS
+  1108→
+  1109→GET /projects
+  1110→POST /projects
+  1111→GET /projects/:id
+  1112→PATCH /projects/:id
+  1113→DELETE /projects/:id
+  1114→
+  1115→IMAGES
+  1116→
+  1117→POST /projects/:id/images
+  1118→GET /projects/:id/images
+  1119→
+  1120→ANALYSIS
+  1121→
+  1122→POST /projects/:id/analyze
+  1123→GET /projects/:id/analysis
+  1124→
+  1125→REGIONS
+  1126→
+  1127→GET /projects/:id/regions
+  1128→PATCH /regions/:id
+  1129→POST /projects/:id/regions
+  1130→DELETE /regions/:id
+  1131→
+  1132→MATERIALS
+  1133→
+  1134→GET /materials
+  1135→GET /materials/:id
+  1136→
+  1137→DESIGNS
+  1138→
+  1139→GET /projects/:id/designs
+  1140→POST /projects/:id/designs
+  1141→PATCH /designs/:id
+  1142→DELETE /designs/:id
+  1143→
+  1144→VISUALIZATION
+  1145→
+  1146→POST /designs/:id/generate
+  1147→GET /jobs/:id
+  1148→
+  1149→MEASUREMENTS
+  1150→
+  1151→GET /designs/:id/measurements
+  1152→POST /designs/:id/measurements
+  1153→
+  1154→ESTIMATION
+  1155→
+  1156→POST /designs/:id/calculate
+  1157→GET /designs/:id/estimate
+  1158→
+  1159→REPORTS
+  1160→
+  1161→POST /designs/:id/report
+  1162→GET /reports/:id
+  1163→
+  1164→Use proper request validation and authorization.
+  1165→
+  1166→============================================================
+  1167→36. SECURITY
+  1168→============
+  1169→
+  1170→Implement:
+  1171→
+  1172→* authentication
+  1173→* authorization
+  1174→* input validation
+  1175→* file validation
+  1176→* secure password storage
+  1177→* rate limiting where appropriate
+  1178→* safe file handling
+  1179→* secure API key handling
+  1180→* protection against unauthorized project access
+  1181→* CORS configuration
+  1182→* environment variables
+  1183→* error sanitization
+  1184→
+  1185→Never expose:
+  1186→
+  1187→* passwords
+  1188→* API keys
+  1189→* internal stack traces
+  1190→* private storage paths
+  1191→
+  1192→============================================================
+  1193→37. FILE STORAGE
+  1194→================
+  1195→
+  1196→Do not store large images directly in relational database rows unless there is a strong reason.
+  1197→
+  1198→Use an appropriate storage abstraction.
+  1199→
+  1200→Possible development:
+  1201→
+  1202→local storage
+  1203→
+  1204→Production:
+  1205→
+  1206→S3-compatible object storage or equivalent.
+  1207→
+  1208→Create a StorageService abstraction so storage provider can be changed.
+  1209→
+  1210→============================================================
+  1211→38. AI ARCHITECTURE
+  1212→===================
+  1213→
+  1214→Create provider abstraction.
+  1215→
+  1216→Example:
+  1217→
+  1218→AIService
+  1219→├── ImageQualityService
+  1220→├── SegmentationService
+  1221→├── VisualizationService
+  1222→└── OptionalRecommendationService
+  1223→
+  1224→Do not tightly couple business logic to one AI provider.
+  1225→
+  1226→Use environment configuration.
+  1227→
+  1228→Example conceptual configuration:
+  1229→
+  1230→AI_PROVIDER=...
+  1231→
+  1232→AI_API_KEY=...
+  1233→
+  1234→SEGMENTATION_MODEL=...
+  1235→
+  1236→VISUALIZATION_MODEL=...
+  1237→
+  1238→============================================================
+  1239→39. FALLBACK STRATEGY
+  1240→=====================
+  1241→
+  1242→The application should remain usable if AI services temporarily fail.
+  1243→
+  1244→For example:
+  1245→
+  1246→If automatic region detection fails:
+  1247→
+  1248→→ allow manual region marking.
+  1249→
+  1250→If visualization fails:
+  1251→
+  1252→→ preserve material configuration
+  1253→→ show retry
+  1254→→ do not lose design.
+  1255→
+  1256→If AI confidence is low:
+  1257→
+  1258→→ ask user to confirm/correct.
+  1259→
+  1260→Never silently fabricate successful AI output.
+  1261→
+  1262→============================================================
+  1263→40. ERROR HANDLING
+  1264→==================
+  1265→
+  1266→Every failure should have useful UX.
+  1267→
+  1268→Bad:
+  1269→
+  1270→"Error 500"
+  1271→
+  1272→Good:
+  1273→
+  1274→"We couldn't analyze this image because the building is too small in the frame. Try uploading a closer front-facing photo."
+  1275→
+  1276→Include:
+  1277→
+  1278→* retry
+  1279→* go back
+  1280→* upload again
+  1281→* manual alternative where possible
+  1282→
+  1283→Backend should use structured error responses.
+  1284→
+  1285→============================================================
+  1286→41. LOADING STATES
+  1287→==================
+  1288→
+  1289→Every asynchronous operation needs a proper loading state.
+  1290→
+  1291→Examples:
+  1292→
+  1293→Uploading
+  1294→Analyzing
+  1295→Detecting regions
+  1296→Generating design
+  1297→Calculating estimate
+  1298→Generating report
+  1299→
+  1300→Never leave the user staring at an unresponsive screen.
+  1301→
+  1302→============================================================
+  1303→42. RESPONSIVE DESIGN
+  1304→=====================
+  1305→
+  1306→Support:
+  1307→
+  1308→Desktop
+  1309→Tablet
+  1310→Mobile
+  1311→
+  1312→The design editor may be desktop-first, but must remain usable on smaller screens.
+  1313→
+  1314→Do not simply shrink desktop UI.
+  1315→
+  1316→Rearrange layouts intelligently.
+  1317→
+  1318→============================================================
+  1319→43. ACCESSIBILITY
+  1320→=================
+  1321→
+  1322→Implement:
+  1323→
+  1324→* semantic HTML
+  1325→* keyboard navigation
+  1326→* visible focus states
+  1327→* accessible buttons
+  1328→* proper labels
+  1329→* alt text
+  1330→* adequate contrast
+  1331→* ARIA only where necessary
+  1332→
+  1333→============================================================
+  1334→44. PERFORMANCE
+  1335→===============
+  1336→
+  1337→Optimize:
+  1338→
+  1339→* image loading
+  1340→* thumbnails
+  1341→* lazy loading
+  1342→* API calls
+  1343→* database queries
+  1344→* AI job handling
+  1345→* caching where appropriate
+  1346→
+  1347→Do not load full-resolution images everywhere.
+  1348→
+  1349→Use thumbnails/previews.
+  1350→
+  1351→============================================================
+  1352→45. MULTI-USER SUPPORT
+  1353→======================
+  1354→
+  1355→The application must support multiple users simultaneously.
+  1356→
+  1357→Ensure:
+  1358→
+  1359→* isolated user data
+  1360→* no global mutable project state
+  1361→* safe concurrent updates
+  1362→* database transactions where necessary
+  1363→* job isolation
+  1364→* unique IDs
+  1365→
+  1366→============================================================
+  1367→46. OBSERVABILITY
+  1368→=================
+  1369→
+  1370→Implement useful logging.
+  1371→
+  1372→Log:
+  1373→
+  1374→* request IDs
+  1375→* AI job IDs
+  1376→* errors
+  1377→* processing time
+  1378→* important state transitions
+  1379→
+  1380→Never log sensitive information.
+  1381→
+  1382→============================================================
+  1383→47. TESTING
+  1384→===========
+  1385→
+  1386→This is mandatory.
+  1387→
+  1388→Create:
+  1389→
+  1390→UNIT TESTS
+  1391→
+  1392→For:
+  1393→
+  1394→* area calculations
+  1395→* wastage calculations
+  1396→* quantity calculations
+  1397→* cost calculations
+  1398→* unit conversions
+  1399→
+  1400→INTEGRATION TESTS
+  1401→
+  1402→For:
+  1403→
+  1404→* authentication
+  1405→* project creation
+  1406→* image upload
+  1407→* region persistence
+  1408→* material assignment
+  1409→* estimate generation
+  1410→* report generation
+  1411→
+  1412→E2E TEST
+  1413→
+  1414→At least one complete workflow:
+  1415→
+  1416→Register
+  1417→→ Login
+  1418→→ Create Project
+  1419→→ Upload Image
+  1420→→ Analyze
+  1421→→ Correct region
+  1422→→ Select materials
+  1423→→ Generate design
+  1424→→ Calculate measurements
+  1425→→ Calculate estimate
+  1426→→ Save
+  1427→→ Generate report
+  1428→
+  1429→Do not claim tests pass unless they actually pass.
+  1430→
+  1431→============================================================
+  1432→48. DATA VALIDATION
+  1433→===================
+  1434→
+  1435→Validate all important input.
+  1436→
+  1437→Examples:
+  1438→
+  1439→area > 0
+  1440→rate >= 0
+  1441→wastage >= 0
+  1442→coverage > 0
+  1443→quantity >= 0
+  1444→
+  1445→Prevent invalid financial calculations.
+  1446→
+  1447→============================================================
+  1448→49. FINANCIAL CALCULATION ACCURACY
+  1449→==================================
+  1450→
+  1451→Do not use floating point carelessly for currency.
+  1452→
+  1453→Use appropriate decimal arithmetic.
+  1454→
+  1455→Currency values should be rounded consistently.
+  1456→
+  1457→Never create inconsistent totals between frontend and backend.
+  1458→
+  1459→The backend must be the source of truth for financial calculations.
+  1460→
+  1461→============================================================
+  1462→50. SOURCE OF TRUTH
+  1463→===================
+  1464→
+  1465→Architecture rules:
+  1466→
+  1467→Database
+  1468→↓
+  1469→Backend/domain logic
+  1470→↓
+  1471→API
+  1472→↓
+  1473→Frontend
+  1474→
+  1475→Frontend should NOT be the authoritative source for:
+  1476→
+  1477→* costs
+  1478→* quantities
+  1479→* permissions
+  1480→* ownership
+  1481→* final measurements
+  1482→
+  1483→The backend must validate and calculate these.
+  1484→
+  1485→============================================================
+  1486→51. DESIGN SYSTEM
+  1487→=================
+  1488→
+  1489→Create reusable components.
+  1490→
+  1491→Examples:
+  1492→
+  1493→Button
+  1494→Input
+  1495→Modal
+  1496→Dialog
+  1497→Tooltip
+  1498→Card
+  1499→Badge
+  1500→Tabs
+  1501→Dropdown
+  1502→Slider
+  1503→ImageViewer
+  1504→BeforeAfterSlider
+  1505→MaterialCard
+  1506→MaterialGrid
+  1507→RegionOverlay
+  1508→ProgressStepper
+  1509→CostBreakdown
+  1510→MeasurementTable
+  1511→EstimateSummary
+  1512→ProjectCard
+  1513→EmptyState
+  1514→ErrorState
+  1515→LoadingState
+  1516→
+  1517→Do not duplicate UI logic unnecessarily.
+  1518→
+  1519→============================================================
+  1520→52. DESIGN EDITOR
+  1521→=================
+  1522→
+  1523→Create a dedicated design workspace.
+  1524→
+  1525→Suggested layout:
+  1526→
+  1527→---
+  1528→
+  1529→Top bar
+  1530→Project name | Save | Undo | Redo | Generate
+  1531→--------------------------------------------
+  1532→
+  1533→Left panel
+  1534→Regions
+  1535→
+  1536→Wall
+  1537→Windows
+  1538→Balcony
+  1539→Pillars
+  1540→Parapet
+  1541→Gate
+  1542→
+  1543→---
+  1544→
+  1545→Center
+  1546→Large house image
+  1547→
+  1548→---
+  1549→
+  1550→Right panel
+  1551→Selected region
+  1552→
+  1553→Material
+  1554→Color
+  1555→Finish
+  1556→Preview
+  1557→Cost impact
+  1558→
+  1559→---
+  1560→
+  1561→Bottom
+  1562→Estimated Cost
+  1563→Generate Design
+  1564→Compare
+  1565→-------
+  1566→
+  1567→The interface must feel like a real design tool.
+  1568→
+  1569→============================================================
+  1570→53. IMAGE EDITING / REGION UI
+  1571→=============================
+  1572→
+  1573→When a region is selected:
+  1574→
+  1575→show:
+  1576→
+  1577→Region:
+  1578→Main Wall
+  1579→
+  1580→Area:
+  1581→1,248 sq.ft
+  1582→
+  1583→Material:
+  1584→Exterior Paint
+  1585→
+  1586→Color:
+  1587→Warm White
+  1588→
+  1589→Material Cost:
+  1590→₹...
+  1591→
+  1592→Labor Cost:
+  1593→₹...
+  1594→
+  1595→Allow immediate modification.
+  1596→
+  1597→============================================================
+  1598→54. ESTIMATION DASHBOARD
+  1599→========================
+  1600→
+  1601→Create a visually clear estimation page.
+  1602→
+  1603→Show:
+  1604→
+  1605→Total estimated cost
+  1606→
+  1607→Material cost
+  1608→
+  1609→Labor cost
+  1610→
+  1611→Number of materials
+  1612→
+  1613→Total renovated area
+  1614→
+  1615→Charts where genuinely useful.
+  1616→
+  1617→Avoid decorative charts with fake data.
+  1618→
+  1619→============================================================
+  1620→55. MATERIAL COMPARISON
+  1621→=======================
+  1622→
+  1623→Provide comparison such as:
+  1624→
+  1625→Material
+  1626→Cost
+  1627→Durability
+  1628→Maintenance
+  1629→Coverage
+  1630→Recommended Usage
+  1631→
+  1632→The comparison must use real catalog data.
+  1633→
+  1634→============================================================
+  1635→56. PROJECT STATE MACHINE
+  1636→=========================
+  1637→
+  1638→Define project/design statuses.
+  1639→
+  1640→Example:
+  1641→
+  1642→DRAFT
+  1643→UPLOADED
+  1644→ANALYZING
+  1645→ANALYZED
+  1646→DESIGNING
+  1647→GENERATING
+  1648→GENERATED
+  1649→ESTIMATED
+  1650→COMPLETED
+  1651→FAILED
+  1652→
+  1653→Prevent invalid state transitions.
+  1654→
+  1655→============================================================
+  1656→57. AUTOSAVE
+  1657→============
+  1658→
+  1659→Autosave meaningful user changes.
+  1660→
+  1661→Show:
+  1662→
+  1663→Saved
+  1664→
+  1665→Saving...
+  1666→
+  1667→Unsaved changes
+  1668→
+  1669→Do not lose work when navigating.
+  1670→
+  1671→============================================================
+  1672→58. DELETE CONFIRMATION
+  1673→=======================
+  1674→
+  1675→For destructive actions:
+  1676→
+  1677→"Delete Project?"
+  1678→
+  1679→This will permanently remove project data.
+  1680→
+  1681→[Cancel]
+  1682→[Delete]
+  1683→
+  1684→Avoid accidental deletion.
+  1685→
+  1686→============================================================
+  1687→59. DEMO / DEVELOPMENT DATA
+  1688→===========================
+  1689→
+  1690→Provide seed data.
+  1691→
+  1692→Include:
+  1693→
+  1694→* sample materials
+  1695→* sample rates
+  1696→* sample project
+  1697→* sample user where appropriate for development
+  1698→
+  1699→But clearly separate seed/demo data from production.
+  1700→
+  1701→============================================================
+  1702→60. CONFIGURATION
+  1703→=================
+  1704→
+  1705→Create:
+  1706→
+  1707→.env.example
+  1708→
+  1709→Document all environment variables.
+  1710→
+  1711→Examples:
+  1712→
+  1713→DATABASE_URL
+  1714→AUTH_SECRET
+  1715→STORAGE_PROVIDER
+  1716→STORAGE_BUCKET
+  1717→AI_PROVIDER
+  1718→AI_API_KEY
+  1719→SEGMENTATION_MODEL
+  1720→VISUALIZATION_MODEL
+  1721→APP_URL
+  1722→
+  1723→Never commit secrets.
+  1724→
+  1725→============================================================
+  1726→61. PROJECT STRUCTURE
+  1727→=====================
+  1728→
+  1729→Use a clean maintainable structure.
+  1730→
+  1731→Example conceptual structure:
+  1732→
+  1733→/frontend
+  1734→/backend
+  1735→/ai
+  1736→/database
+  1737→/storage
+  1738→/tests
+  1739→/docs
+  1740→/scripts
+  1741→
+  1742→Frontend:
+  1743→
+  1744→components
+  1745→pages
+  1746→features
+  1747→hooks
+  1748→services
+  1749→lib
+  1750→types
+  1751→
+  1752→Backend:
+  1753→
+  1754→controllers
+  1755→services
+  1756→repositories
+  1757→models
+  1758→schemas
+  1759→middleware
+  1760→routes
+  1761→jobs
+  1762→utils
+  1763→
+  1764→AI:
+  1765→
+  1766→quality
+  1767→segmentation
+  1768→visualization
+  1769→providers
+  1770→
+  1771→Keep business logic separate from UI.
+  1772→
+  1773→============================================================
+  1774→62. DOCUMENTATION
+  1775→=================
+  1776→
+  1777→Create documentation explaining:
+  1778→
+  1779→1. Architecture
+  1780→2. User workflow
+  1781→3. Setup
+  1782→4. Environment variables
+  1783→5. Database
+  1784→6. API
+  1785→7. AI pipeline
+  1786→8. Measurement methodology
+  1787→9. Quantity formulas
+  1788→10. Cost formulas
+  1789→11. Limitations
+  1790→12. Testing
+  1791→13. Deployment
+  1792→
+  1793→============================================================
+  1794→63. MEASUREMENT LIMITATIONS
+  1795→===========================
+  1796→
+  1797→Be honest.
+  1798→
+  1799→The system must explicitly state that visual measurement is approximate.
+  1800→
+  1801→Potential limitations include:
+  1802→
+  1803→* camera perspective
+  1804→* unknown dimensions
+  1805→* occlusion
+  1806→* unusual architecture
+  1807→* poor image quality
+  1808→* inaccurate reference assumptions
+  1809→
+  1810→Allow optional user dimensions to improve estimates.
+  1811→
+  1812→============================================================
+  1813→64. COST LIMITATIONS
+  1814→====================
+  1815→
+  1816→Cost estimates depend on:
+  1817→
+  1818→* material rate
+  1819→* labor rate
+  1820→* location
+  1821→* market conditions
+  1822→* wastage
+  1823→* actual contractor quotation
+  1824→
+  1825→Therefore:
+  1826→
+  1827→"Estimated cost is advisory and should be verified with local suppliers/contractors."
+  1828→
+  1829→============================================================
+  1830→65. PRIVACY
+  1831→===========
+  1832→
+  1833→Because users upload photographs of their homes:
+  1834→
+  1835→* secure image access
+  1836→* use authorization checks
+  1837→* don't expose private image URLs unnecessarily
+  1838→* allow project deletion
+  1839→* document storage behavior
+  1840→
+  1841→============================================================
+  1842→66. UX MICROCOPY
+  1843→================
+  1844→
+  1845→Use human language.
+  1846→
+  1847→Avoid:
+  1848→
+  1849→"Execute segmentation pipeline."
+  1850→
+  1851→Prefer:
+  1852→
+  1853→"Analyzing your home's exterior..."
+  1854→
+  1855→Avoid:
+  1856→
+  1857→"Invalid ROI."
+  1858→
+  1859→Prefer:
+  1860→
+  1861→"We couldn't identify a usable area here. Try adjusting the selection."
+  1862→
+  1863→============================================================
+  1864→67. NO PLACEHOLDER FUNCTIONALITY
+  1865→================================
+  1866→
+  1867→This is extremely important.
+  1868→
+  1869→Do NOT leave:
+  1870→
+  1871→* TODO
+  1872→* FIXME
+  1873→* Coming Soon
+  1874→* fake API calls
+  1875→* fake generated images
+  1876→* fake calculations
+  1877→* fake charts
+  1878→* hardcoded final estimates
+  1879→* disabled buttons pretending to work
+  1880→* console-only functionality
+  1881→
+  1882→unless explicitly marked as an optional future feature.
+  1883→
+  1884→If something cannot be implemented, explain it clearly and provide the best real fallback.
+  1885→
+  1886→============================================================
+  1887→68. IMPLEMENTATION ORDER
+  1888→========================
+  1889→
+  1890→Do NOT attempt to blindly generate the entire codebase in one giant response.
+  1891→
+  1892→Work systematically.
+  1893→
+  1894→PHASE 1
+  1895→Architecture
+  1896→
+  1897→PHASE 2
+  1898→Repository structure
+  1899→
+  1900→PHASE 3
+  1901→Database schema and migrations
+  1902→
+  1903→PHASE 4
+  1904→Authentication
+  1905→
+  1906→PHASE 5
+  1907→Project management
+  1908→
+  1909→PHASE 6
+  1910→Image upload/storage
+  1911→
+  1912→PHASE 7
+  1913→Image quality analysis
+  1914→
+  1915→PHASE 8
+  1916→Structure detection
+  1917→
+  1918→PHASE 9
+  1919→Region correction editor
+  1920→
+  1921→PHASE 10
+  1922→Material catalog
+  1923→
+  1924→PHASE 11
+  1925→Design editor
+  1926→
+  1927→PHASE 12
+  1928→AI visualization
+  1929→
+  1930→PHASE 13
+  1931→Measurement engine
+  1932→
+  1933→PHASE 14
+  1934→Quantity engine
+  1935→
+  1936→PHASE 15
+  1937→Cost engine
+  1938→
+  1939→PHASE 16
+  1940→Design comparison
+  1941→
+  1942→PHASE 17
+  1943→Report generation
+  1944→
+  1945→PHASE 18
+  1946→Testing
+  1947→
+  1948→PHASE 19
+  1949→Performance/security
+  1950→
+  1951→PHASE 20
+  1952→Deployment
+  1953→
+  1954→============================================================
+  1955→69. CRITICAL RULE FOR EACH PHASE
+  1956→================================
+  1957→
+  1958→Before moving to the next phase:
+  1959→
+  1960→1. Implement it.
+  1961→2. Test it.
+  1962→3. Check integration.
+  1963→4. Fix errors.
+  1964→5. Verify edge cases.
+  1965→6. Only then continue.
+  1966→
+  1967→Never build a later feature on top of broken earlier functionality.
+  1968→
+  1969→============================================================
+  1970→70. REQUIRED OUTPUT FROM YOU
+  1971→============================
+  1972→
+  1973→At the beginning, DO NOT immediately dump thousands of lines of code.
+  1974→
+  1975→First provide:
+  1976→
+  1977→A. Complete system architecture
+  1978→B. Recommended tech stack with justification
+  1979→C. AI architecture
+  1980→D. Database ER/schema
+  1981→E. API architecture
+  1982→F. Folder structure
+  1983→G. Frontend architecture
+  1984→H. Security architecture
+  1985→I. Deployment architecture
+  1986→J. Complete implementation roadmap
+  1987→K. Risk analysis
+  1988→L. AI limitations and fallback strategy
+  1989→
+  1990→Then begin implementation.
+  1991→
+  1992→============================================================
+  1993→71. TECHNOLOGY SELECTION
+  1994→========================
+  1995→
+  1996→Choose technologies based on:
+  1997→
+  1998→* reliability
+  1999→* maintainability
+  2000→* AI integration
+
+[showing lines 1-2000 of 2386; use offset=2001 with limit to continue reading]
