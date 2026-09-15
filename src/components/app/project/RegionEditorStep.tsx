@@ -66,6 +66,8 @@ export function RegionEditorStep({
     origPolygon: Point[];
   }>(null);
 
+  const [imageRatio, setImageRatio] = useState<number | null>(null);
+
   // load regions from server once per entry
   useEffect(() => {
     if (!loaded) {
@@ -75,7 +77,11 @@ export function RegionEditorStep({
   }, [project.regions, loaded]);
 
   const svgW = 1000;
-  const svgH = image?.width && image.height ? Math.round((1000 * image.height) / image.width) : 700;
+  const svgH = imageRatio
+    ? Math.round(1000 / imageRatio)
+    : image?.width && image.height
+      ? Math.round((1000 * image.height) / image.width)
+      : 700;
 
   const toSVG = useCallback(
     (clientX: number, clientY: number): Point => {
@@ -296,10 +302,19 @@ export function RegionEditorStep({
     setError(null);
     setDetecting(true);
     try {
-      const res = await api.post<{ note: string }>(`/api/projects/${project.project.id}/detect`);
+      const res = await api.post<{ regions: EditableRegion[]; detector: string; note: string }>(
+        `/api/projects/${project.project.id}/detect`
+      );
+      if (res.regions && res.regions.length > 0) {
+        setRegions(res.regions.map((r) => ({ ...r, polygon: r.polygon.map((p) => ({ ...p })) })));
+        setSelectedId(res.regions[0]?.id ?? null);
+      }
       setDetectNote(res.note);
+      setHistory([]);
+      setFuture([]);
+      setDirty(false);
+      setLoaded(true);
       await refetch();
-      setLoaded(false); // reload regions from server
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Detection failed. Please try again.");
     } finally {
@@ -312,13 +327,19 @@ export function RegionEditorStep({
     setDetecting(true);
     setError(null);
     try {
-      const res = await api.post<{ note: string }>(`/api/projects/${project.project.id}/detect`);
+      const res = await api.post<{ regions: EditableRegion[]; detector: string; note: string }>(
+        `/api/projects/${project.project.id}/detect`
+      );
+      if (res.regions && res.regions.length > 0) {
+        setRegions(res.regions.map((r) => ({ ...r, polygon: r.polygon.map((p) => ({ ...p })) })));
+        setSelectedId(res.regions[0]?.id ?? null);
+      }
       setDetectNote(res.note);
-      await refetch();
-      setLoaded(false);
       setHistory([]);
       setFuture([]);
       setDirty(false);
+      setLoaded(true);
+      await refetch();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Reset failed. Please try again.");
     } finally {
@@ -428,8 +449,9 @@ export function RegionEditorStep({
             {addMode ? <MousePointer2 className="h-4 w-4 mr-1.5" aria-hidden /> : <Plus className="h-4 w-4 mr-1.5" aria-hidden />}
             {addMode ? "Draw on image…" : "Add region"}
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setResetOpen(true)} disabled={detecting}>
-            <RotateCcw className="h-4 w-4 mr-1.5" aria-hidden /> Reset
+          <Button variant="outline" size="sm" onClick={() => setResetOpen(true)} disabled={detecting || saving}>
+            <RotateCcw className={`h-4 w-4 mr-1.5 ${detecting ? "animate-spin" : ""}`} aria-hidden />
+            {detecting ? "Refreshing…" : "Reset & Re-detect"}
           </Button>
           <Button size="sm" onClick={save} disabled={!dirty || saving}>
             {saving ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" aria-hidden /> : <Save className="h-4 w-4 mr-1.5" aria-hidden />}
@@ -458,8 +480,14 @@ export function RegionEditorStep({
             <img
               src={image.url}
               alt="Your house with detected regions"
-              className="absolute inset-0 h-full w-full object-contain"
+              className="absolute inset-0 h-full w-full object-fill"
               draggable={false}
+              onLoad={(e) => {
+                const { naturalWidth, naturalHeight } = e.currentTarget;
+                if (naturalWidth > 0 && naturalHeight > 0) {
+                  setImageRatio(naturalWidth / naturalHeight);
+                }
+              }}
             />
             <svg
               ref={svgRef}
@@ -692,8 +720,11 @@ export function RegionEditorStep({
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setResetOpen(false)}>Cancel</Button>
-            <Button variant="destructive" onClick={resetDetection}>Reset &amp; re-detect</Button>
+            <Button variant="ghost" onClick={() => setResetOpen(false)} disabled={detecting}>Cancel</Button>
+            <Button variant="destructive" onClick={resetDetection} disabled={detecting}>
+              {detecting ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" aria-hidden /> : null}
+              {detecting ? "Re-detecting…" : "Reset & re-detect"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

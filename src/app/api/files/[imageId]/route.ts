@@ -1,5 +1,7 @@
 // GET /api/files/:imageId — serves project images with ownership checks.
 // Private storage paths are never exposed; access is always authorized.
+// After ownership verification, generates a short-lived signed URL from Supabase Storage
+// and redirects the browser directly to it (avoids streaming bytes through Next.js).
 
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
@@ -20,13 +22,28 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ ima
     if (!image) {
       return NextResponse.json({ error: { code: "NOT_FOUND", message: "Image not found." } }, { status: 404 });
     }
-    const buf = await storage.get(image.storageKey);
-    return new NextResponse(new Uint8Array(buf), {
+
+    // Generate a signed URL (works for both Supabase and local dev fallback).
+    const signedUrl = await storage.getSignedUrl(image.storageKey, 3600);
+
+    // Local dev: getSignedUrl returns an internal path — serve bytes directly.
+    if (signedUrl.startsWith("/")) {
+      const buf = await storage.get(image.storageKey);
+      return new NextResponse(new Uint8Array(buf), {
+        headers: {
+          "Content-Type": image.mimeType,
+          "Content-Length": String(buf.length),
+          "Cache-Control": "private, max-age=3600",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    }
+
+    // Production: redirect browser to Supabase-hosted signed URL.
+    return NextResponse.redirect(signedUrl, {
+      status: 302,
       headers: {
-        "Content-Type": image.mimeType,
-        "Content-Length": String(buf.length),
-        "Cache-Control": "private, max-age=3600",
-        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, no-store",
       },
     });
   } catch (err) {

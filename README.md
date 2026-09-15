@@ -32,7 +32,7 @@ editable-rate calculation engine and a contractor-ready PDF report.
 │  └─ storage/  StorageService abstraction (local ↔ S3-swap)     │
 │                                                               │
 │  Prisma ORM + SQLite (normalized, 14 entities)   sharp (images)│
-│  pdf-lib + fontkit (₹-capable PDF)               z-ai-web-dev-sdk│
+│  pdf-lib + fontkit (₹-capable PDF)               @google/genai │
 └───────────────────────────────────────────────────────────────┘
 ```
 
@@ -47,8 +47,9 @@ report is generated from the same DB state (never stale frontend state).
 | Next.js 16 + TypeScript | One process serves UI + API → deployment simplicity, typed end-to-end |
 | Prisma + SQLite | Normalized relational integrity (FKs, indexes, transactions, soft-delete); provider-swappable to PostgreSQL |
 | scrypt sessions (Node crypto) | Secure password hashing with zero extra dependencies; DB-backed httpOnly-cookie sessions |
-| z-ai-web-dev-sdk (server-only) | VLM (quality + segmentation) and image-edit (structure-preserving visualization) behind a provider abstraction |
-| sharp | Deterministic, fast image validation/stats/resize — used where AI is unnecessary |
+| @google/genai (server-only) | Gemini VLM (quality + facade segmentation proposals) behind a provider abstraction |
+| Deterministic Spatial Composer | Core visualization engine using sharp, polygon raster masks, and luminance preservation |
+| sharp | Deterministic, fast image validation/stats/resize and pixel-accurate masking — used where AI is unnecessary |
 | In-process job runner + polling | Non-blocking AI generation without extra infrastructure; DB-persisted job states are portable to a real queue later |
 | Integer-paise arithmetic | Consistent financial totals (no float drift) |
 | pdf-lib + DejaVu fonts | Server-side PDF with full ₹ glyph support |

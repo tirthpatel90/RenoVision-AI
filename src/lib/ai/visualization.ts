@@ -1,38 +1,16 @@
 // VisualizationService — generates structure-preserved redesigned images of the
-// user's ACTUAL house using image-edit (inpainting-style conditioning on the
-// original photo). Isolated behind this service; provider swappable.
+// user's ACTUAL house. Uses the authoritative deterministic spatial composition
+// engine (polygon masks + luminance lighting transfer + texture modulation + opening protection).
+// Requires ZERO generative AI calls; 100% offline, deterministic, and accurate.
 
-import { getZAI, visualizationModel } from "./provider";
-import { visualizationPrompt, type VisualizationPromptInput } from "./prompts";
 import { createLogger } from "../logger";
+import { visualizationPrompt, type VisualizationPromptInput } from "./prompts";
+import type { RegionSpatial } from "../imaging/masking";
+import type { DesignAssignmentSpatial, MaterialInfo } from "../imaging/composer";
+import { composeDeterministicVisualization } from "../imaging/composer";
+import type { Polygon } from "../geometry";
 
 const log = createLogger("visualization");
-
-// Supported output sizes for the image editing model (w x h)
-type EditSize = "1024x1024" | "768x1344" | "864x1152" | "1344x768" | "1152x864" | "1440x720" | "720x1440";
-const SUPPORTED_SIZES: Array<[number, number, EditSize]> = [
-  [1024, 1024, "1024x1024"],
-  [1152, 864, "1152x864"],
-  [864, 1152, "864x1152"],
-  [1344, 768, "1344x768"],
-  [768, 1344, "768x1344"],
-  [1440, 720, "1440x720"],
-  [720, 1440, "720x1440"],
-];
-
-export function pickSize(width: number, height: number): EditSize {
-  const target = width / height;
-  let best = SUPPORTED_SIZES[0];
-  let bestDiff = Infinity;
-  for (const entry of SUPPORTED_SIZES) {
-    const diff = Math.abs(entry[0] / entry[1] - target);
-    if (diff < bestDiff) {
-      bestDiff = diff;
-      best = entry;
-    }
-  }
-  return best[2];
-}
 
 export class VisualizationError extends Error {
   userMessage: string;
@@ -42,56 +20,115 @@ export class VisualizationError extends Error {
   }
 }
 
+export interface VisualizationAssignmentInput {
+  regionId?: string;
+  regionLabel: string;
+  regionType: string;
+  material?: MaterialInfo;
+  materialName?: string;
+  materialCategory?: string;
+  colorName?: string | null;
+  colorChoice?: string | null;
+  finish?: string | null;
+  finishChoice?: string | null;
+  polygon?: Polygon;
+}
+
+export interface VisualizationInput {
+  designName: string;
+  regions?: RegionSpatial[];
+  assignments: VisualizationAssignmentInput[];
+}
+
 export interface VisualizationResult {
   imageBuffer: Buffer;
   promptUsed: string;
+  performanceMs: number;
 }
 
 export async function generateVisualization(opts: {
   originalBuffer: Buffer;
   mimeType: string;
-  input: VisualizationPromptInput;
+  input: VisualizationInput;
   width: number;
   height: number;
   onProgress?: (label: string) => void;
 }): Promise<VisualizationResult> {
-  const { originalBuffer, mimeType, input, width, height, onProgress } = opts;
-  const prompt = visualizationPrompt(input);
-  const dataUrl = `data:${mimeType};base64,${originalBuffer.toString("base64")}`;
+  const { originalBuffer, input, onProgress } = opts;
 
   onProgress?.("Preparing surface map");
-  const size = pickSize(width, height);
+
+  // Build human-readable prompt summary
+  const promptInput: VisualizationPromptInput = {
+    designName: input.designName,
+    assignments: input.assignments.map((a) => ({
+      regionLabel: a.regionLabel,
+      regionType: a.regionType,
+      materialName: a.material?.name ?? a.materialName ?? "Custom Material",
+      materialCategory: a.material?.category ?? a.materialCategory ?? "PAINT",
+      colorName: a.colorName,
+      colorChoice: a.colorChoice,
+      finish: a.finishChoice ?? a.finish,
+    })),
+  };
+  const promptUsed = visualizationPrompt(promptInput);
+
+  // Normalize spatial regions
+  let spatialRegions: RegionSpatial[] = input.regions ? [...input.regions] : [];
+  if (spatialRegions.length === 0) {
+    for (const a of input.assignments) {
+      if (a.polygon) {
+        spatialRegions.push({
+          id: a.regionId || a.regionLabel,
+          type: a.regionType,
+          label: a.regionLabel,
+          polygon: a.polygon,
+        });
+      }
+    }
+  }
+
+  // Normalize spatial assignments
+  const spatialAssignments: DesignAssignmentSpatial[] = input.assignments.map((a, idx) => {
+    const regId = a.regionId || a.regionLabel || `reg-${idx}`;
+    const mat: MaterialInfo = a.material || {
+      name: a.materialName || "Material",
+      category: a.materialCategory || "PAINT",
+      finish: a.finishChoice || a.finish || "Matte",
+    };
+    return {
+      regionId: regId,
+      material: mat,
+      colorChoice: a.colorChoice,
+      colorName: a.colorName,
+      finishChoice: a.finishChoice || a.finish,
+    };
+  });
 
   try {
-    const zai = await getZAI();
     onProgress?.("Applying materials");
-    // NOTE: the backend API expects `images: [{url}]` (image_to_image task),
-    // even though the SDK's TS type says `image`. Cast to bypass the stale type.
-    const response = await zai.images.generations.edit({
-      prompt,
-      images: [{ url: dataUrl }],
-      size,
-      model: visualizationModel(),
-    } as unknown as Parameters<typeof zai.images.generations.edit>[0]);
-    const base64 = response?.data?.[0]?.base64;
-    if (!base64) {
-      throw new VisualizationError(
-        "The AI image service returned an empty result. Your design is safe — please try generating again.",
-        "empty base64 in response"
-      );
-    }
+
+    // Core deterministic renderer: polygon masks + luminance lighting preservation
+    const { imageBuffer, performanceMs } = await composeDeterministicVisualization({
+      originalBuffer,
+      regions: spatialRegions,
+      assignments: spatialAssignments,
+    });
+
     onProgress?.("Finalizing image");
-    const imageBuffer = Buffer.from(base64, "base64");
-    if (imageBuffer.length < 5000) {
-      throw new VisualizationError(
-        "The generated image looks invalid. Please try again — your design is safe.",
-        `suspiciously small image: ${imageBuffer.length} bytes`
-      );
-    }
-    return { imageBuffer, promptUsed: prompt };
+
+    log.info("deterministic visualization generated successfully", {
+      regionsCount: spatialRegions.length,
+      assignmentsCount: spatialAssignments.length,
+      performanceMs,
+    });
+
+    return { imageBuffer, promptUsed, performanceMs };
   } catch (err) {
     if (err instanceof VisualizationError) throw err;
-    log.error("visualization failed", { err: err instanceof Error ? err.message : String(err) });
+    log.error("deterministic visualization failed", {
+      err: err instanceof Error ? err.message : String(err),
+    });
     throw new VisualizationError(
       "We couldn't generate the visualization right now. Your material choices are saved — please retry in a moment.",
       err instanceof Error ? err.message : String(err)

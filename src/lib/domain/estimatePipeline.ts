@@ -15,6 +15,9 @@ export async function calculateAndPersistEstimate(designId: string) {
     include: { project: true },
   });
   if (!design) throw Errors.notFound("Design");
+  if (design.status === "ARCHIVED") {
+    throw Errors.badRequest("This design belongs to a previous photo. Please create a design for your new photo.");
+  }
 
   const [image, regions, assignments, profile] = await Promise.all([
     db.projectImage.findFirst({ where: { projectId: design.projectId, kind: "ORIGINAL" }, orderBy: { createdAt: "desc" } }),
@@ -26,6 +29,12 @@ export async function calculateAndPersistEstimate(designId: string) {
   if (!image) throw Errors.badRequest("Upload a photo first.");
   if (assignments.length === 0) {
     throw Errors.badRequest("Assign materials to at least one region before calculating an estimate.");
+  }
+
+  // Ensure assigned regions belong to the active image
+  const hasMismatchedRegions = assignments.some((a) => a.region.imageId && a.region.imageId !== image.id);
+  if (hasMismatchedRegions) {
+    throw Errors.badRequest("This design was created for a previous photo and cannot be calculated against the new photo.");
   }
 
   const measurements = computeMeasurements({

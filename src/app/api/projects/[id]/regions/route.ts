@@ -60,7 +60,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const created = await db.detectedRegion.create({
       data: {
         projectId: project.id,
-        imageId: (await db.projectImage.findFirst({ where: { projectId: project.id, kind: "ORIGINAL" } }))?.id ?? "",
+        imageId: (await db.projectImage.findFirst({
+          where: { projectId: project.id, kind: "ORIGINAL" },
+          orderBy: { createdAt: "desc" },
+        }))?.id ?? "",
         type: r.type,
         label: r.label,
         polygon: JSON.stringify(r.polygon),
@@ -94,7 +97,10 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       }
     }
 
-    const image = await db.projectImage.findFirst({ where: { projectId: project.id, kind: "ORIGINAL" } });
+    const image = await db.projectImage.findFirst({
+      where: { projectId: project.id, kind: "ORIGINAL" },
+      orderBy: { createdAt: "desc" },
+    });
     const regions = await db.$transaction(async (tx) => {
       // preserve existing region IDs where possible so design assignments survive
       const existing = await tx.detectedRegion.findMany({ where: { projectId: project.id } });

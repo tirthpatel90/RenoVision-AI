@@ -1,23 +1,36 @@
-// AIService provider abstraction. All AI capabilities are accessed through this
-// layer; providers can be substituted via env config without touching business logic.
-//
-//   AI_PROVIDER=zai (default) — z-ai-web-dev-sdk (VLM + image edit)
-//   Future providers implement the same interfaces below.
+// AIService provider abstraction.
+// Standardized on the Google Gemini API for multimodal reasoning and vision.
+// Authoritative geometry, estimation, and core visualization are handled deterministically.
 //
 // NEVER import this from client code.
 
-import ZAI from "z-ai-web-dev-sdk";
+import { GoogleGenAI } from "@google/genai";
 import { createLogger } from "../logger";
 
 const log = createLogger("ai-provider");
 
-let zaiInstance: Awaited<ReturnType<typeof ZAI.create>> | null = null;
+let geminiInstance: GoogleGenAI | null = null;
 
-export async function getZAI() {
-  if (!zaiInstance) {
-    zaiInstance = await ZAI.create();
+export function getGeminiClient(): GoogleGenAI | null {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    log.debug("GEMINI_API_KEY is not set; AI operations will use deterministic fallbacks.");
+    return null;
   }
-  return zaiInstance;
+  if (!geminiInstance) {
+    geminiInstance = new GoogleGenAI({ apiKey });
+  }
+  return geminiInstance;
+}
+
+export function geminiVisionModel(): string {
+  return process.env.GEMINI_VISION_MODEL || "gemini-3.5-flash-lite";
+}
+
+export function geminiModelCandidates(): string[] {
+  const configured = geminiVisionModel();
+  const pool = [configured, "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.5-flash"];
+  return Array.from(new Set(pool));
 }
 
 /** Robust JSON extraction from an LLM response (handles markdown fences, prose). */
@@ -51,13 +64,3 @@ export function extractJson<T>(text: string): T | null {
   }
   return null;
 }
-
-export function visionModel(): string {
-  return process.env.VISION_MODEL || "glm-4.5v";
-}
-
-export function visualizationModel(): string {
-  return process.env.VISUALIZATION_MODEL || "cogview-4";
-}
-
-log.debug("AI provider initialized", { provider: process.env.AI_PROVIDER || "zai" });

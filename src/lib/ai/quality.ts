@@ -4,7 +4,7 @@
 // If the VLM fails, deterministic results still gate usability (graceful degradation).
 
 import sharp from "sharp";
-import { getZAI, extractJson, visionModel } from "./provider";
+import { getGeminiClient, extractJson, geminiModelCandidates } from "./provider";
 import { QUALITY_ANALYSIS_PROMPT } from "./prompts";
 import { createLogger } from "../logger";
 
@@ -32,41 +32,44 @@ export interface QualityReport {
   };
 }
 
-const MIN_DIMENSION = 480;
+const MIN_DIMENSION = 512;
+const MAX_DIMENSION = 8192;
 const MIN_AREA_RATIO = 0.15; // building must occupy at least 15% of frame
 
-async function deterministicStats(buffer: Buffer) {
+interface DeterministicStats {
+  width: number;
+  height: number;
+  brightness: number;
+  contrast: number;
+  sharpness: number;
+}
+
+async function deterministicStats(buffer: Buffer): Promise<DeterministicStats> {
   const img = sharp(buffer, { failOn: "none" });
   const meta = await img.metadata();
-  const { width, height } = meta;
-  if (!width || !height) throw new Error("UNSUPPORTED_IMAGE");
+  const width = meta.width ?? 0;
+  const height = meta.height ?? 0;
 
-  const { data, info } = await img
-    .clone()
-    .greyscale()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
+  // luminance stats (greyscale)
+  const stats = await sharp(buffer).greyscale().stats();
+  const ch = stats.channels[0];
+  const mean = ch?.mean ?? 128;
+  const stddev = ch?.stdev ?? 40;
 
-  // mean & stddev (brightness/contrast)
-  let sum = 0;
-  for (let i = 0; i < data.length; i++) sum += data[i];
-  const mean = sum / data.length;
-  let varSum = 0;
-  for (let i = 0; i < data.length; i++) varSum += (data[i] - mean) ** 2;
-  const stddev = Math.sqrt(varSum / data.length);
-
-  // Laplacian-ish edge energy on a downscaled grayscale (fast blur estimate)
+  // edge energy / sharpness proxy: downsample, highpass (Laplacian-like) via differences
+  // Resize to a fixed budget for fast & consistent compute across image sizes
   const small = await sharp(buffer).greyscale().resize(320, 320, { fit: "inside" }).raw().toBuffer({ resolveWithObject: true });
+  const data = small.data;
   const w = small.info.width;
   const h = small.info.height;
-  const px = small.data;
   let edgeEnergy = 0;
   let count = 0;
-  for (let y = 1; y < h - 1; y++) {
-    for (let x = 1; x < w - 1; x++) {
-      const i = y * w + x;
-      const lap = 4 * px[i] - px[i - 1] - px[i + 1] - px[i - w] - px[i + w];
-      edgeEnergy += lap * lap;
+  for (let y = 1; y < h - 1; y += 2) {
+    for (let x = 1; x < w - 1; x += 2) {
+      const idx = y * w + x;
+      // 4-neighbor difference
+      const d = Math.abs(data[idx] * 4 - data[idx - 1] - data[idx + 1] - data[idx - w] - data[idx + w]);
+      edgeEnergy += d;
       count++;
     }
   }
@@ -86,43 +89,67 @@ interface VlmQuality {
 }
 
 async function vlmCheck(dataUrl: string): Promise<VlmQuality | null> {
-  try {
-    const zai = await getZAI();
-    const response = await zai.chat.completions.createVision({
-      model: visionModel(),
-      messages: [
-        {
-          role: "user",
-          content: [
-            { type: "text", text: QUALITY_ANALYSIS_PROMPT },
-            { type: "image_url", image_url: { url: dataUrl } },
-          ],
+  const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+  if (!match) return null;
+  const mimeType = match[1];
+  const data = match[2];
+
+  const ai = getGeminiClient();
+  if (!ai) return null;
+
+  const models = geminiModelCandidates();
+  for (let i = 0; i < models.length; i++) {
+    const currentModel = models[i];
+    try {
+      const response = await ai.models.generateContent({
+        model: currentModel,
+        contents: [
+          {
+            inlineData: {
+              mimeType,
+              data,
+            },
+          },
+          QUALITY_ANALYSIS_PROMPT,
+        ],
+        config: {
+          abortSignal: AbortSignal.timeout(25_000),
+          httpOptions: { timeout: 25_000 },
         },
-      ],
-      thinking: { type: "disabled" },
-    });
-    const text = response.choices[0]?.message?.content ?? "";
-    const parsed = extractJson<VlmQuality>(text);
-    return parsed;
-  } catch (err) {
-    log.warn("VLM quality check failed; falling back to deterministic-only", {
-      err: err instanceof Error ? err.message : String(err),
-    });
-    return null;
+      });
+
+      const text = response.text || "";
+      const parsed = extractJson<VlmQuality>(text);
+      if (parsed) return parsed;
+    } catch (err) {
+      const errStr = err instanceof Error ? err.message : String(err);
+      log.info(`Gemini quality check model ${currentModel} encountered issue; trying next candidate`, { model: currentModel, err: errStr });
+      if (i < models.length - 1) {
+        await new Promise((r) => setTimeout(r, 600));
+        continue;
+      }
+      log.warn("All Gemini quality check models failed; falling back to deterministic-only", {
+        err: errStr,
+      });
+      return null;
+    }
   }
+  return null;
 }
 
 export async function analyzeImageQuality(buffer: Buffer, mimeType: string): Promise<QualityReport> {
   const stats = await deterministicStats(buffer);
   const checks: QualityCheck[] = [];
 
-  // 1. resolution
-  if (stats.width >= 1024 && stats.height >= 768) {
+  // 1. resolution — use long side for threshold so landscape/portrait both work correctly
+  const longSide = Math.max(stats.width, stats.height);
+  const shortSide = Math.min(stats.width, stats.height);
+  if (longSide >= 1200 && shortSide >= 600) {
     checks.push({ id: "resolution", label: "Resolution", status: "pass", detail: `${stats.width} × ${stats.height} — great for analysis and visualization.` });
-  } else if (stats.width >= MIN_DIMENSION && stats.height >= MIN_DIMENSION) {
+  } else if (longSide >= MIN_DIMENSION && shortSide >= MIN_DIMENSION * 0.75) {
     checks.push({ id: "resolution", label: "Resolution", status: "warn", detail: `${stats.width} × ${stats.height} is usable, but a higher-resolution photo improves accuracy.` });
   } else {
-    checks.push({ id: "resolution", label: "Resolution", status: "fail", detail: `${stats.width} × ${stats.height} is too small. Please upload a photo that is at least ${MIN_DIMENSION}px on both sides.` });
+    checks.push({ id: "resolution", label: "Resolution", status: "fail", detail: `${stats.width} × ${stats.height} is too small. Please upload a photo at least 800px wide.` });
   }
 
   // 2. brightness
@@ -152,10 +179,20 @@ export async function analyzeImageQuality(buffer: Buffer, mimeType: string): Pro
     checks.push({ id: "sharpness", label: "Focus", status: "pass", detail: "The photo is sharp." });
   }
 
-  // VLM semantic checks
-  const base64 = buffer.toString("base64");
-  const dataUrl = `data:${mimeType};base64,${base64}`;
-  const vlm = await vlmCheck(dataUrl);
+  // VLM semantic checks — resize to a sensible size before sending to Gemini
+  // to avoid large payload issues and speed up the call.
+  let vlmDataUrl: string;
+  try {
+    const resized = await sharp(buffer)
+      .rotate()
+      .resize(1024, 1024, { fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality: 82 })
+      .toBuffer();
+    vlmDataUrl = `data:image/jpeg;base64,${resized.toString("base64")}`;
+  } catch {
+    vlmDataUrl = `data:${mimeType};base64,${buffer.toString("base64")}`;
+  }
+  const vlm = await vlmCheck(vlmDataUrl);
   let detector = "deterministic";
   let perspective = "unknown";
   let coverage = -1;
@@ -169,7 +206,17 @@ export async function analyzeImageQuality(buffer: Buffer, mimeType: string): Pro
       checks.push({ id: "building", label: "Building detected", status: "pass", detail: "A residential building is clearly visible." });
     }
     if (vlm.isExterior === false) {
-      checks.push({ id: "orientation", label: "Exterior view", status: "fail", detail: "This doesn't look like an exterior photo of a building. Please upload a photo taken outside, facing the facade." });
+      // Downgrade to WARN: rendered/CGI/daylight images of clearly visible buildings are valid.
+      // Only block if building itself was also not detected.
+      const exteriorStatus: QualityCheck["status"] = vlm.isBuilding === false ? "fail" : "warn";
+      checks.push({
+        id: "orientation",
+        label: "Exterior view",
+        status: exteriorStatus,
+        detail: exteriorStatus === "fail"
+          ? "This doesn't look like an exterior photo of a building. Please upload a photo taken outside, facing the facade."
+          : "This may be a render or visualization — it looks fine for region mapping. If it's an actual photo, ensure it's an exterior front-facing view.",
+      });
     } else if (vlm.isExterior === true) {
       checks.push({ id: "orientation", label: "Exterior view", status: "pass", detail: "Exterior facade view confirmed." });
     }
@@ -214,9 +261,11 @@ export async function analyzeImageQuality(buffer: Buffer, mimeType: string): Pro
     });
   }
 
-  const hasFail = checks.some((c) => c.status === "fail");
-  const failCount = checks.filter((c) => c.status === "fail").length;
-  const usable = !hasFail || (failCount === 1 && perspective === "extreme" === false && false); // any fail → not usable
+  // Hard blockers: resolution (too small), brightness (too dark/blown), sharpness (too blurry),
+  // building not detected, severe obstruction, extreme perspective, coverage too low.
+  // "orientation" warn-only never blocks — renders & CGI of houses are valid inputs.
+  const SOFT_CHECK_IDS = new Set(["orientation", "semantic", "vlmLighting"]);
+  const hasFail = checks.some((c) => c.status === "fail" && !SOFT_CHECK_IDS.has(c.id));
   const finalUsable = !hasFail;
 
   const verdict = finalUsable

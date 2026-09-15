@@ -5,11 +5,19 @@
 import { PDFDocument, StandardFonts, rgb, PDFFont, PDFPage, PDFImage } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import { readFile } from "fs/promises";
+import { existsSync } from "fs";
 import path from "path";
+import sharp from "sharp";
 import { formatINR } from "../money";
 
-const DEJA_VU = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
-const DEJA_VU_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf";
+const FONT_CANDIDATES: Array<{ regular: string; bold: string }> = [
+  // Windows font paths
+  { regular: "C:\\Windows\\Fonts\\segoeui.ttf", bold: "C:\\Windows\\Fonts\\segoeuib.ttf" },
+  { regular: "C:\\Windows\\Fonts\\arial.ttf", bold: "C:\\Windows\\Fonts\\arialbd.ttf" },
+  // Linux font paths
+  { regular: "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", bold: "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" },
+  { regular: "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", bold: "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf" },
+];
 
 const INK = rgb(0.16, 0.15, 0.14);
 const MUTED = rgb(0.45, 0.43, 0.4);
@@ -94,19 +102,39 @@ class Doc {
   page!: PDFPage;
   y = 0;
   pageCount = 0;
+  isStandardFont = false;
   readonly width = 595.28; // A4
   readonly height = 841.89;
   readonly margin = 48;
 
   async init() {
     this.doc = await PDFDocument.create();
-    this.doc.registerFontkit(fontkit);
-    const [regular, bold] = await Promise.all([
-      this.doc.embedFont(await readFile(DEJA_VU)),
-      this.doc.embedFont(await readFile(DEJA_VU_BOLD)),
-    ]);
-    this.font = regular;
-    this.bold = bold;
+    let loaded = false;
+
+    for (const candidate of FONT_CANDIDATES) {
+      if (existsSync(/*turbopackIgnore: true*/ candidate.regular) && existsSync(/*turbopackIgnore: true*/ candidate.bold)) {
+        try {
+          this.doc.registerFontkit(fontkit);
+          const [regular, bold] = await Promise.all([
+            this.doc.embedFont(await readFile(/*turbopackIgnore: true*/ candidate.regular)),
+            this.doc.embedFont(await readFile(/*turbopackIgnore: true*/ candidate.bold)),
+          ]);
+          this.font = regular;
+          this.bold = bold;
+          loaded = true;
+          break;
+        } catch {
+          // try next candidate
+        }
+      }
+    }
+
+    if (!loaded) {
+      this.isStandardFont = true;
+      this.font = await this.doc.embedFont(StandardFonts.Helvetica);
+      this.bold = await this.doc.embedFont(StandardFonts.HelveticaBold);
+    }
+
     this.newPage();
   }
 
@@ -120,12 +148,18 @@ class Doc {
     if (this.y - needed < this.margin + 24) this.newPage();
   }
 
+  sanitize(t: string): string {
+    if (!t) return "";
+    return this.isStandardFont ? t.replace(/₹/g, "Rs. ") : t;
+  }
+
   text(t: string, opts: { size?: number; bold?: boolean; color?: ReturnType<typeof rgb>; x?: number; maxW?: number } = {}) {
+    const cleanText = this.sanitize(t);
     const size = opts.size ?? 10;
     const f = opts.bold ? this.bold : this.font;
     const x = opts.x ?? this.margin;
     const maxW = opts.maxW ?? this.width - this.margin * 2;
-    const lines = this.wrap(t, f, size, maxW);
+    const lines = this.wrap(cleanText, f, size, maxW);
     for (const line of lines) {
       this.ensureSpace(size + 6);
       this.page.drawText(line, { x, y: this.y - size, size, font: f, color: opts.color ?? INK });
@@ -186,9 +220,10 @@ class Doc {
     cells.forEach((c, i) => {
       const w = widths[i];
       const f = c.bold ? this.bold : this.font;
-      const tw = f.widthOfTextAtSize(c.text, size);
+      const clean = this.sanitize(c.text);
+      const tw = f.widthOfTextAtSize(clean, size);
       const tx = c.align === "right" ? x + w - tw - 4 : x;
-      this.page.drawText(c.text.slice(0, 60), {
+      this.page.drawText(clean.slice(0, 60), {
         x: tx,
         y: this.y - rowH + 8,
         size,
@@ -206,13 +241,30 @@ class Doc {
     });
   }
 
-  async image(buf: Buffer, maxW: number, maxH: number): Promise<{ w: number; h: number }> {
-    let img: PDFImage;
+  async embedImageSafe(buf: Buffer): Promise<PDFImage | null> {
+    if (!buf || buf.length < 4) return null;
     try {
-      img = buf[0] === 0x89 ? await this.doc.embedPng(buf) : await this.doc.embedJpg(buf);
+      if (buf[0] === 0x89 && buf[1] === 0x50) {
+        return await this.doc.embedPng(buf);
+      }
+      if (buf[0] === 0xff && buf[1] === 0xd8) {
+        return await this.doc.embedJpg(buf);
+      }
+      const jpegBuf = await sharp(buf).jpeg({ quality: 85 }).toBuffer();
+      return await this.doc.embedJpg(jpegBuf);
     } catch {
-      return { w: 0, h: 0 };
+      try {
+        const jpegBuf = await sharp(buf).jpeg({ quality: 85 }).toBuffer();
+        return await this.doc.embedJpg(jpegBuf);
+      } catch {
+        return null;
+      }
     }
+  }
+
+  async image(buf: Buffer, maxW: number, maxH: number): Promise<{ w: number; h: number }> {
+    const img = await this.embedImageSafe(buf);
+    if (!img) return { w: 0, h: 0 };
     const scale = Math.min(maxW / img.width, maxH / img.height, 1);
     const w = img.width * scale;
     const h = img.height * scale;
@@ -260,17 +312,21 @@ export async function generateRenovationReport(data: ReportData): Promise<Buffer
   // original
   d.text("BEFORE — Original", { size: 9, bold: true });
   {
-    const img = data.originalImage[0] === 0x89 ? await d.doc.embedPng(data.originalImage) : await d.doc.embedJpg(data.originalImage);
-    const scale = Math.min(halfW / img.width, ogH / img.height, 1);
-    d.page.drawImage(img, { x: d.margin, y: d.y - img.height * scale, width: img.width * scale, height: img.height * scale });
-    d.y -= Math.max(ogH, img.height * scale) + 16;
+    const img = await d.embedImageSafe(data.originalImage);
+    if (img) {
+      const scale = Math.min(halfW / img.width, ogH / img.height, 1);
+      d.page.drawImage(img, { x: d.margin, y: d.y - img.height * scale, width: img.width * scale, height: img.height * scale });
+      d.y -= Math.max(ogH, img.height * scale) + 16;
+    }
   }
   if (data.redesignImage) {
     d.text("AFTER — Renovation concept", { size: 9, bold: true });
-    const img = data.redesignImage[0] === 0x89 ? await d.doc.embedPng(data.redesignImage) : await d.doc.embedJpg(data.redesignImage);
-    const scale = Math.min(halfW / img.width, ogH / img.height, 1);
-    d.page.drawImage(img, { x: d.margin, y: d.y - img.height * scale, width: img.width * scale, height: img.height * scale });
-    d.y -= Math.max(ogH, img.height * scale) + 16;
+    const img = await d.embedImageSafe(data.redesignImage);
+    if (img) {
+      const scale = Math.min(halfW / img.width, ogH / img.height, 1);
+      d.page.drawImage(img, { x: d.margin, y: d.y - img.height * scale, width: img.width * scale, height: img.height * scale });
+      d.y -= Math.max(ogH, img.height * scale) + 16;
+    }
   }
 
   // ============ DESIGN SPECIFICATION ============

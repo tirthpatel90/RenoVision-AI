@@ -3,7 +3,7 @@
 // heuristic (single editable wall region) when AI detection fails, so the user
 // can ALWAYS proceed via manual correction.
 
-import { getZAI, extractJson, visionModel } from "./provider";
+import { getGeminiClient, extractJson, geminiModelCandidates } from "./provider";
 import { segmentationPrompt } from "./prompts";
 import { createLogger } from "../logger";
 import type { Polygon } from "../geometry";
@@ -23,6 +23,7 @@ interface VlmRegion {
   type?: string;
   label?: string;
   bbox?: number[]; // [x1,y1,x2,y2] in 0..1000
+  polygon?: Array<{ x: number; y: number }>;
   confidence?: number;
 }
 
@@ -35,7 +36,11 @@ interface VlmSegmentation {
 const VALID_TYPES = ["WALL", "WINDOW", "DOOR", "BALCONY", "PILLAR", "PARAPET", "GATE", "ROOF_EDGE"];
 
 function bboxToPolygon(bbox: number[]): Polygon {
-  const [x1, y1, x2, y2] = bbox.map((v) => Math.min(1, Math.max(0, v / 1000)));
+  const norm = bbox.map((v) => Math.min(1, Math.max(0, v / 1000)));
+  const x1 = Math.min(norm[0], norm[2]);
+  const x2 = Math.max(norm[0], norm[2]);
+  const y1 = Math.min(norm[1], norm[3]);
+  const y2 = Math.max(norm[1], norm[3]);
   return [
     { x: x1, y: y1 },
     { x: x2, y: y1 },
@@ -55,17 +60,24 @@ function polygonAreaRatio(poly: Polygon): number {
   return Math.min(1, Math.abs(area) / 2);
 }
 
-function sanitizeRegions(regions: VlmRegion[], maxRegions = 14): DetectedRegionDraft[] {
+function sanitizeRegions(regions: VlmRegion[], maxRegions = 16): DetectedRegionDraft[] {
   const out: DetectedRegionDraft[] = [];
   for (const r of regions) {
     if (!r || typeof r !== "object") continue;
     const type = String(r.type || "").toUpperCase().trim();
     if (!VALID_TYPES.includes(type)) continue;
-    const bbox = Array.isArray(r.bbox) ? r.bbox : null;
-    if (!bbox || bbox.length !== 4 || bbox.some((v) => typeof v !== "number" || Number.isNaN(v))) continue;
-    const [x1, y1, x2, y2] = bbox;
-    if (x2 - x1 < 15 || y2 - y1 < 15) continue; // ignore degenerate boxes (<1.5% of frame)
-    const polygon = bboxToPolygon([x1, y1, x2, y2]);
+
+    let polygon: Polygon | null = null;
+    if (Array.isArray(r.polygon) && r.polygon.length >= 3) {
+      polygon = r.polygon.map((pt) => ({
+        x: Math.min(1, Math.max(0, pt.x > 1 ? pt.x / 1000 : pt.x)),
+        y: Math.min(1, Math.max(0, pt.y > 1 ? pt.y / 1000 : pt.y)),
+      }));
+    } else if (Array.isArray(r.bbox) && r.bbox.length === 4 && r.bbox.every((v) => typeof v === "number" && !Number.isNaN(v))) {
+      polygon = bboxToPolygon(r.bbox);
+    }
+
+    if (!polygon || polygon.length < 3) continue;
     const areaRatio = polygonAreaRatio(polygon);
     if (areaRatio < 0.0004) continue;
     const confidence = typeof r.confidence === "number" ? Math.min(1, Math.max(0.05, r.confidence)) : 0.7;
@@ -103,24 +115,67 @@ export interface SegmentationResult {
 
 export async function detectRegions(dataUrl: string): Promise<SegmentationResult> {
   try {
-    const zai = await getZAI();
-    const response = await zai.chat.completions.createVision({
-      model: visionModel(),
-      messages: [
-        {
-          role: "user",
-          content: [
-            { type: "text", text: segmentationPrompt() },
-            { type: "image_url", image_url: { url: dataUrl } },
+    const ai = getGeminiClient();
+    if (!ai) {
+      log.info("Gemini API key not configured; using heuristic fallback for region detection");
+      return {
+        regions: heuristicRegions(),
+        detector: "heuristic",
+        note: "AI detection is not configured. A starting wall region was added — please adjust it and mark additional areas in the editor.",
+      };
+    }
+
+    const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+    if (!match) {
+      return {
+        regions: heuristicRegions(),
+        detector: "heuristic",
+        note: "Invalid image format for AI detection. A starting wall region was added.",
+      };
+    }
+    const mimeType = match[1];
+    const data = match[2];
+
+    const models = geminiModelCandidates();
+    let parsed: VlmSegmentation | null = null;
+
+    for (let i = 0; i < models.length; i++) {
+      const currentModel = models[i];
+      try {
+        const response = await ai.models.generateContent({
+          model: currentModel,
+          contents: [
+            {
+              inlineData: {
+                mimeType,
+                data,
+              },
+            },
+            segmentationPrompt(),
           ],
-        },
-      ],
-      thinking: { type: "disabled" },
-    });
-    const text = response.choices[0]?.message?.content ?? "";
-    const parsed = extractJson<VlmSegmentation>(text);
+          config: {
+            abortSignal: AbortSignal.timeout(25_000),
+            httpOptions: { timeout: 25_000 },
+          },
+        });
+
+        const text = response.text || "";
+        parsed = extractJson<VlmSegmentation>(text);
+        if (parsed) break;
+      } catch (err) {
+        const errStr = err instanceof Error ? err.message : String(err);
+        log.info(`Gemini segmentation model ${currentModel} encountered issue; trying next candidate`, { model: currentModel, err: errStr });
+        if (i < models.length - 1) {
+          await new Promise((r) => setTimeout(r, 600));
+          continue;
+        }
+        log.error("All Gemini segmentation models failed; falling back to heuristic", { err: errStr });
+        break;
+      }
+    }
+
     if (!parsed || parsed.detected === false || !Array.isArray(parsed.regions) || parsed.regions.length === 0) {
-      log.warn("VLM segmentation returned no usable regions; using heuristic fallback");
+      log.warn("Gemini segmentation returned no usable regions; using heuristic fallback");
       return {
         regions: heuristicRegions(),
         detector: "heuristic",
@@ -147,7 +202,7 @@ export async function detectRegions(dataUrl: string): Promise<SegmentationResult
       note: parsed.confidenceNote || "Regions detected automatically. Please review and correct anything that looks off.",
     };
   } catch (err) {
-    log.error("VLM segmentation failed; heuristic fallback", {
+    log.error("Gemini segmentation failed; heuristic fallback", {
       err: err instanceof Error ? err.message : String(err),
     });
     return {
@@ -157,3 +212,4 @@ export async function detectRegions(dataUrl: string): Promise<SegmentationResult
     };
   }
 }
+

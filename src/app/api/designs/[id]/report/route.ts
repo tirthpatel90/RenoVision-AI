@@ -20,6 +20,9 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     const user = await requireUser();
     const { id } = await params;
     const design = await ownedDesign(user, id);
+    if (design.status === "ARCHIVED") {
+      throw Errors.badRequest("This design belongs to a previous photo. Please create a design for your current photo.");
+    }
 
     const rl = rateLimit(`report:${user.id}`, 10, 60_000);
     if (!rl.ok) throw Errors.tooMany("Please wait a few seconds between report generations.");
@@ -45,6 +48,11 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       include: { region: true, material: true },
     });
     if (assignments.length === 0) throw Errors.badRequest("Assign materials before generating a report.");
+
+    const hasMismatchedRegions = assignments.some((a) => a.region.imageId && a.region.imageId !== originalImage.id);
+    if (hasMismatchedRegions) {
+      throw Errors.badRequest("This design was created for a previous photo and cannot be included in a report for the new photo.");
+    }
 
     // latest generated image for this design
     const generated = await db.projectImage.findFirst({

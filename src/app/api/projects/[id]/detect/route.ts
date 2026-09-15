@@ -32,9 +32,15 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     });
     if (!image) throw Errors.badRequest("Upload a photo of your house first.");
 
-    // resize for VLM (bandwidth + speed)
+    // Prepare image for VLM: preserve aspect ratio (inside fit), max 1600px long side.
+    // Critical: do NOT use a square crop — wide landscape house photos would be distorted,
+    // causing Gemini to misplace bounding boxes on the wrong parts of the facade.
     const originalBuf = await storage.get(image.storageKey);
-    const vlmBuf = await sharp(originalBuf).resize(1024, 1024, { fit: "inside" }).jpeg({ quality: 82 }).toBuffer();
+    const vlmBuf = await sharp(originalBuf)
+      .rotate() // auto-correct EXIF orientation
+      .resize(1600, 1600, { fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality: 85 })
+      .toBuffer();
     const dataUrl = `data:image/jpeg;base64,${vlmBuf.toString("base64")}`;
 
     const result = await detectRegions(dataUrl);

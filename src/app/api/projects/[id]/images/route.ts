@@ -16,15 +16,19 @@ import { createLogger } from "@/lib/logger";
 
 const log = createLogger("images");
 
-const MAX_BYTES = 12 * 1024 * 1024; // 12 MB
-const MAX_DIM = 6000;
-const MIN_DIM = 480;
-const ALLOWED = new Set(["image/jpeg", "image/jpg", "image/png"]);
+const MAX_BYTES = 20 * 1024 * 1024; // 20 MB
+const MAX_DIM = 8000;
+const MIN_LONG_SIDE = 600; // at least 600px on the longer side
+const MIN_SHORT_SIDE = 400; // at least 400px on the shorter side
+const ALLOWED = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
 
 function sniffMime(buf: Buffer): string | null {
   if (buf.length < 12) return null;
   if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "image/jpeg";
   if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return "image/png";
+  // WebP: RIFF????WEBP
+  if (buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46 &&
+      buf[8] === 0x57 && buf[9] === 0x45 && buf[10] === 0x42 && buf[11] === 0x50) return "image/webp";
   return null;
 }
 
@@ -66,20 +70,24 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       throw Errors.badRequest("We couldn't read that photo — the file seems damaged. Try re-saving it or uploading a different one.");
     }
     if (!meta.width || !meta.height) {
-      throw Errors.badRequest("We couldn't read that photo's dimensions. Please upload a standard JPG or PNG photo.");
+      throw Errors.badRequest("We couldn't read that photo's dimensions. Please upload a standard JPG, PNG, or WebP photo.");
     }
-    if (meta.width < MIN_DIM || meta.height < MIN_DIM) {
-      throw Errors.badRequest(`That photo is too small (${meta.width}×${meta.height}px). Please upload one at least ${MIN_DIM}px on both sides.`);
+    const longSide = Math.max(meta.width, meta.height);
+    const shortSide = Math.min(meta.width, meta.height);
+    if (longSide < MIN_LONG_SIDE || shortSide < MIN_SHORT_SIDE) {
+      throw Errors.badRequest(`That photo is too small (${meta.width}×${meta.height}px). Please upload one at least ${MIN_LONG_SIDE}px on the long side and ${MIN_SHORT_SIDE}px on the short side.`);
     }
     if (meta.width > MAX_DIM || meta.height > MAX_DIM) {
-      throw Errors.badRequest(`That photo is extremely large (${meta.width}×${meta.height}px). Please upload one under ${MAX_DIM}px.`);
+      throw Errors.badRequest(`That photo is extremely large (${meta.width}×${meta.height}px). Please upload one under ${MAX_DIM}px on either side.`);
     }
 
-    // 3. optimize: working preview (max 1600px, jpeg q82) + original preserved
+    // 3. optimize: aspect-ratio-preserving preview (max 2048px on long side, jpeg q85)
+    //    Always preserve the original aspect ratio regardless of landscape/portrait/square.
     const ext = mimeType === "image/png" ? "png" : "jpg";
     const previewBuf = await sharp(buf)
-      .resize(1600, 1600, { fit: "inside", withoutEnlargement: true })
-      .jpeg({ quality: 84 })
+      .rotate() // auto-rotate from EXIF
+      .resize(2048, 2048, { fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality: 85 })
       .toBuffer();
     const previewMeta = await sharp(previewBuf).metadata();
 
@@ -87,6 +95,37 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     await storage.put(key, buf, mimeType);
     const previewKey = `projects/${project.id}/preview_${Date.now().toString(36)}.jpg`;
     await storage.put(previewKey, previewBuf, "image/jpeg");
+
+    // Invalidate previous active state if an original image already existed.
+    // Preserves all DB records and files for history, but cleanly detaches them from the new image.
+    const previousOriginals = await db.projectImage.findMany({
+      where: { projectId: project.id, kind: "ORIGINAL" },
+    });
+
+    if (previousOriginals.length > 0) {
+      log.info("re-upload detected; archiving previous image and active designs", {
+        projectId: project.id,
+        count: previousOriginals.length,
+      });
+
+      // 1. Archive older original image records (preserves file on disk & DB history)
+      await db.projectImage.updateMany({
+        where: { projectId: project.id, kind: "ORIGINAL" },
+        data: { kind: "ARCHIVED_ORIGINAL" },
+      });
+
+      // 2. Archive older preview records
+      await db.projectImage.updateMany({
+        where: { projectId: project.id, kind: "PROCESSED" },
+        data: { kind: "ARCHIVED_PROCESSED" },
+      });
+
+      // 3. Mark existing active designs as ARCHIVED (preserves Design, versions, estimates, reports)
+      await db.design.updateMany({
+        where: { projectId: project.id, status: { not: "ARCHIVED" } },
+        data: { status: "ARCHIVED", isPreferred: false },
+      });
+    }
 
     const image = await db.projectImage.create({
       data: {

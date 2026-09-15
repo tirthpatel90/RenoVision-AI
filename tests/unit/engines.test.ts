@@ -1,7 +1,7 @@
 // Unit tests for the calculation engines (pure domain logic).
 // Run: bun test tests/unit/engines.test.ts
 
-import { describe, test, expect } from "bun:test";
+import { describe, test, expect } from "../test-helper";
 import { polygonArea, polygonBBox, pointInPolygon, validatePolygon } from "../../src/lib/geometry";
 import { toPaise, toRupees, mulMoney, roundMoney, formatINR } from "../../src/lib/money";
 import { sqmToSqft, sqftToSqm, mToFt, ftToM, railingLengthFromPolygonArea } from "../../src/lib/units";

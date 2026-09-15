@@ -13,8 +13,8 @@ import { ownedDesign } from "@/lib/api-helpers";
 import { Errors, errorResponse } from "@/lib/errors";
 import { storage } from "@/lib/storage";
 import { createJob, runJob, DEFAULT_VISUALIZATION_STEPS } from "@/lib/jobs/runner";
-import { generateVisualization } from "@/lib/ai/visualization";
-import type { VisualizationPromptInput } from "@/lib/ai/prompts";
+import { generateVisualization, type VisualizationAssignmentInput } from "@/lib/ai/visualization";
+import type { RegionSpatial } from "@/lib/imaging/masking";
 import { rateLimit } from "@/lib/rateLimit";
 import { createLogger } from "@/lib/logger";
 
@@ -29,6 +29,10 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     const rl = rateLimit(`generate:${user.id}`, 6, 60_000);
     if (!rl.ok) throw Errors.tooMany("You're generating images very quickly. Please wait a few seconds between attempts.");
 
+    if (design.status === "ARCHIVED") {
+      throw Errors.badRequest("This design belongs to a previous photo. Please create a design for your new photo.");
+    }
+
     // design must have at least one assignment
     const assignments = await db.designRegionAssignment.findMany({
       where: { designId: design.id },
@@ -38,12 +42,17 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       throw Errors.badRequest("Assign at least one material to a region before generating a visualization.");
     }
 
-    // regions must exist on the project (not deleted during correction)
+    // regions must exist on the project and match the current active image
     const image = await db.projectImage.findFirst({
       where: { projectId: design.projectId, kind: "ORIGINAL" },
       orderBy: { createdAt: "desc" },
     });
     if (!image) throw Errors.badRequest("This project has no photo to visualize.");
+
+    const hasMismatchedRegions = assignments.some((a) => a.region.imageId && a.region.imageId !== image.id);
+    if (hasMismatchedRegions) {
+      throw Errors.badRequest("This design was created for a previous photo and cannot be visualized against the new photo.");
+    }
 
     const jobId = await createJob({
       projectId: design.projectId,
@@ -58,28 +67,59 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     await db.project.update({ where: { id: design.projectId }, data: { status: "GENERATING" } });
 
     // per-request closure state (no shared mutable module state — multi-user safe)
-    const ctxState: { buffer: Buffer | null; assignments: Array<{ region: { label: string; type: string }; material: { name: string; category: string }; colorName: string | null; finishChoice: string | null }> } = {
+    const ctxState: {
+      buffer: Buffer | null;
+      regions: RegionSpatial[];
+      assignments: VisualizationAssignmentInput[];
+    } = {
       buffer: null,
+      regions: [],
       assignments: [],
     };
 
     // fire-and-forget job execution (in-process worker; see jobs/runner note)
     runJob(jobId, async (ctx) => {
       await ctx.step("Analyzing your home's exterior", async () => {
-        ctxState.assignments = await db.designRegionAssignment.findMany({
+        // Load all project regions (polygons) so openings and unassigned features can be protected
+        const allDbRegions = await db.detectedRegion.findMany({
+          where: { projectId: design.projectId },
+        });
+        ctxState.regions = allDbRegions.map((r) => {
+          let polygon = [];
+          try {
+            polygon = JSON.parse(r.polygon);
+          } catch {
+            polygon = [];
+          }
+          return {
+            id: r.id,
+            type: r.type,
+            label: r.label,
+            polygon,
+          };
+        });
+
+        const assignmentsWithDetails = await db.designRegionAssignment.findMany({
           where: { designId: design.id },
           include: { region: true, material: true },
         });
-      });
 
-      const promptAssignments: VisualizationPromptInput["assignments"] = ctxState.assignments.map((a) => ({
-        regionLabel: a.region.label,
-        regionType: a.region.type,
-        materialName: a.material.name,
-        materialCategory: a.material.category,
-        colorName: a.colorName,
-        finish: a.finishChoice,
-      }));
+        ctxState.assignments = assignmentsWithDetails.map((a) => ({
+          regionId: a.regionId,
+          regionLabel: a.region.label,
+          regionType: a.region.type,
+          material: {
+            name: a.material.name,
+            category: a.material.category,
+            finish: a.material.finish,
+            swatchColors: a.material.swatchColors,
+            colorOptions: a.material.colorOptions,
+          },
+          colorChoice: a.colorChoice,
+          colorName: a.colorName,
+          finishChoice: a.finishChoice,
+        }));
+      });
 
       let resultBuffer: Buffer | null = null;
       let promptUsed = "";
@@ -92,7 +132,11 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
         const res = await generateVisualization({
           originalBuffer: ctxState.buffer as Buffer,
           mimeType: image.mimeType,
-          input: { designName: design.name, assignments: promptAssignments },
+          input: {
+            designName: design.name,
+            regions: ctxState.regions,
+            assignments: ctxState.assignments,
+          },
           width: image.width ?? 1024,
           height: image.height ?? 1024,
         });

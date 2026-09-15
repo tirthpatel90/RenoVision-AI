@@ -49,22 +49,34 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     await db.$transaction(async (tx) => {
       await tx.designRegionAssignment.deleteMany({ where: { designId: design.id } });
       const seen = new Set<string>();
+      const toCreate: Array<{
+        designId: string;
+        regionId: string;
+        materialId: string;
+        colorChoice: string | null;
+        colorName: string | null;
+        finishChoice: string | null;
+        customMaterialRate: number | null;
+        customLaborRate: number | null;
+        customWastagePercent: number | null;
+      }> = [];
       for (const a of incoming) {
         if (seen.has(a.regionId)) continue; // one assignment per region
         seen.add(a.regionId);
-        await tx.designRegionAssignment.create({
-          data: {
-            designId: design.id,
-            regionId: a.regionId,
-            materialId: a.materialId,
-            colorChoice: a.colorChoice ?? null,
-            colorName: a.colorName ?? null,
-            finishChoice: a.finishChoice ?? null,
-            customMaterialRate: a.customMaterialRate ?? null,
-            customLaborRate: a.customLaborRate ?? null,
-            customWastagePercent: a.customWastagePercent ?? null,
-          },
+        toCreate.push({
+          designId: design.id,
+          regionId: a.regionId,
+          materialId: a.materialId,
+          colorChoice: a.colorChoice ?? null,
+          colorName: a.colorName ?? null,
+          finishChoice: a.finishChoice ?? null,
+          customMaterialRate: a.customMaterialRate ?? null,
+          customLaborRate: a.customLaborRate ?? null,
+          customWastagePercent: a.customWastagePercent ?? null,
         });
+      }
+      if (toCreate.length > 0) {
+        await tx.designRegionAssignment.createMany({ data: toCreate });
       }
       if (incoming.length > 0 && design.status === "DRAFT") {
         await tx.design.update({ where: { id: design.id }, data: { status: "READY" } });

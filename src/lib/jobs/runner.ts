@@ -80,21 +80,28 @@ export async function updateJob(jobId: string, patch: JobPatch) {
 
 /** Fire-and-forget wrapper: marks job steps as it runs; always reaches a terminal state. */
 export function runJob(jobId: string, task: (ctx: JobContext) => Promise<unknown>) {
+  let cachedSteps: JobStep[] | null = null;
+
   const ctx: JobContext = {
     async begin() {
       await updateJob(jobId, { status: "PROCESSING", progress: 5 });
     },
     async step(label: string, fn: () => Promise<void>) {
-      const job = await db.job.findUnique({ where: { id: jobId } });
-      const steps: JobStep[] = job?.steps ? JSON.parse(job.steps) : [];
+      if (!cachedSteps) {
+        const job = await db.job.findUnique({ where: { id: jobId } });
+        cachedSteps = job?.steps ? JSON.parse(job.steps) : [];
+      }
+      const steps = cachedSteps || [];
       const idx = steps.findIndex((s) => s.label === label);
       const next = steps.map((s, i) =>
         i < 0 ? s : i === idx ? { ...s, status: "active" as const } : s
       );
       if (idx === -1) next.push({ label, status: "active" });
+      cachedSteps = next;
       await updateJob(jobId, { stepLabel: label, steps: next });
       await fn();
       const done = next.map((s) => (s.label === label ? { ...s, status: "done" as const } : s));
+      cachedSteps = done;
       const progress = Math.round(((done.filter((s) => s.status === "done").length) / Math.max(done.length, 1)) * 100);
       await updateJob(jobId, { steps: done, progress });
     },

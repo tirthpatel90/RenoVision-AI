@@ -21,7 +21,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   Plus, Copy, Trash2, MoreVertical, Check, Loader2, ArrowRight, Palette, Star, Save,
-  Info, ShieldCheck, Wrench, Layers, ChevronRight, X,
+  Info, ShieldCheck, Wrench, Layers, ChevronRight, X, Paintbrush, Mountain,
+  Grid2X2, Sparkles, Shield, Box, CheckCircle2,
 } from "lucide-react";
 
 interface LocalAssignment {
@@ -35,6 +36,16 @@ interface LocalAssignment {
   customWastagePercent: number | null;
 }
 
+const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  PAINT: Paintbrush,
+  STONE_CLADDING: Mountain,
+  TILES: Grid2X2,
+  TEXTURE: Sparkles,
+  GLASS_RAILING: Shield,
+  METAL_RAILING: Layers,
+  PANELS: Box,
+};
+
 export function DesignStudioStep({
   project,
   onStep,
@@ -47,6 +58,7 @@ export function DesignStudioStep({
   const queryClient = useQueryClient();
   const [activeDesignId, setActiveDesignId] = useState<string | null>(project.designs[0]?.id ?? null);
   const [selectedRegionId, setSelectedRegionId] = useState<string | null>(project.regions[0]?.id ?? null);
+  const [hoveredRegionId, setHoveredRegionId] = useState<string | null>(null);
   const [assignments, setAssignments] = useState<Record<string, LocalAssignment>>({});
   const [saveState, setSaveState] = useState<"saved" | "saving" | "unsaved">("saved");
   const [error, setError] = useState<string | null>(null);
@@ -54,12 +66,11 @@ export function DesignStudioStep({
   const [deleteDesign, setDeleteDesign] = useState<DesignDTO | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  const [imageRatio, setImageRatio] = useState<number | null>(null);
 
   const activeDesign = project.designs.find((d) => d.id === activeDesignId) ?? project.designs[0] ?? null;
 
-  // Load assignments for the active design — render-phase derived state reset
-  // (React's official pattern for "adjust state when a value changes"), which
-  // replaces an effect and avoids cascading renders.
+  // Load assignments for the active design
   if (activeDesign && loadedFor !== activeDesign.id) {
     setLoadedFor(activeDesign.id);
     const map: Record<string, LocalAssignment> = {};
@@ -89,7 +100,7 @@ export function DesignStudioStep({
         await api.put(`/api/designs/${activeDesign!.id}/assignments`, { assignments: Object.values(next) });
         setSaveState("saved");
         await refetch();
-        setLoadedFor(null); // allow reload
+        setLoadedFor(null);
       } catch (err) {
         setSaveState("unsaved");
         setError(err instanceof ApiError ? err.message : "Couldn't save — we'll retry on your next change.");
@@ -143,13 +154,21 @@ export function DesignStudioStep({
   });
   const materials = materialsData?.materials ?? [];
 
-  const selectedRegion = project.regions.find((r) => r.id === selectedRegionId) ?? null;
-  const currentAssignment = selectedRegionId ? assignments[selectedRegionId] : undefined;
+  const selectedRegion = project.regions.find((r) => r.id === selectedRegionId) ?? project.regions[0] ?? null;
+  const currentAssignment = selectedRegion ? assignments[selectedRegion.id] : undefined;
   const currentMaterial = currentAssignment ? materials.find((m) => m.id === currentAssignment.materialId) : undefined;
 
   const assignedCount = Object.keys(assignments).length;
+  const totalRegions = project.regions.length;
+  const progressPercent = totalRegions > 0 ? Math.round((assignedCount / totalRegions) * 100) : 0;
 
   const image = project.images.find((i) => i.kind === "ORIGINAL");
+  const svgW = 1000;
+  const svgH = imageRatio
+    ? Math.round(1000 / imageRatio)
+    : image?.width && image.height
+      ? Math.round((1000 * image.height) / image.width)
+      : 700;
 
   if (project.regions.length === 0) {
     return (
@@ -173,10 +192,10 @@ export function DesignStudioStep({
                 role="tab"
                 aria-selected={d.id === activeDesign?.id}
                 onClick={() => setActiveDesignId(d.id)}
-                className={`group inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                className={`group inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium transition-all ${
                   d.id === activeDesign?.id
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-secondary text-secondary-foreground hover:bg-secondary/70"
+                    ? "bg-primary text-primary-foreground shadow-sm scale-105"
+                    : "bg-secondary text-secondary-foreground hover:bg-secondary/80"
                 }`}
               >
                 {d.isPreferred ? <Star className="h-3.5 w-3.5 fill-current" aria-hidden /> : null}
@@ -184,13 +203,13 @@ export function DesignStudioStep({
               </button>
             ))}
           </div>
-          <Button variant="outline" size="sm" onClick={() => setCreateOpen(true)}>
+          <Button variant="outline" size="sm" onClick={() => setCreateOpen(true)} className="rounded-full">
             <Plus className="h-4 w-4 mr-1" aria-hidden /> New design
           </Button>
           {activeDesign ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-9 w-9" aria-label="Design options">
+                <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full" aria-label="Design options">
                   <MoreVertical className="h-4 w-4" aria-hidden />
                 </Button>
               </DropdownMenuTrigger>
@@ -225,12 +244,12 @@ export function DesignStudioStep({
           {saveState === "saving" ? (
             <span className="inline-flex items-center gap-1.5 text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> Saving…</span>
           ) : saveState === "unsaved" ? (
-            <span className="inline-flex items-center gap-1.5 text-amber-700"><span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden /> Unsaved changes</span>
+            <span className="inline-flex items-center gap-1.5 text-amber-700"><span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" aria-hidden /> Unsaved changes</span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 text-muted-foreground"><Check className="h-3.5 w-3.5 text-primary" aria-hidden /> Saved</span>
+            <span className="inline-flex items-center gap-1.5 text-emerald-600 font-medium"><Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden /> Auto-saved</span>
           )}
           {saveState === "unsaved" ? (
-            <Button size="sm" variant="outline" onClick={saveNow}>
+            <Button size="sm" variant="outline" onClick={saveNow} className="h-8">
               <Save className="h-3.5 w-3.5 mr-1" aria-hidden /> Save now
             </Button>
           ) : null}
@@ -245,32 +264,73 @@ export function DesignStudioStep({
       ) : null}
 
       {activeDesign ? (
-        <div className="mt-5 grid lg:grid-cols-[260px_minmax(0,1fr)_340px] gap-5 items-start">
-          {/* ===== left: regions ===== */}
-          <div className="rounded-xl border border-border bg-card overflow-hidden">
-            <div className="px-4 py-3 border-b border-border flex items-center justify-between">
-              <h3 className="text-sm font-semibold">Regions</h3>
-              <Badge variant="secondary" className="font-normal">{assignedCount}/{project.regions.length}</Badge>
+        <div className="mt-5 grid lg:grid-cols-[280px_minmax(0,1fr)_380px] gap-5 items-start">
+          {/* ===== left: regions list ===== */}
+          <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
+            <div className="px-4 py-3 border-b border-border bg-muted/30">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold flex items-center gap-1.5">
+                  <Palette className="h-4 w-4 text-primary" /> House Facade Areas
+                </h3>
+                <Badge variant={assignedCount === totalRegions ? "default" : "secondary"} className="text-xs">
+                  {assignedCount}/{totalRegions}
+                </Badge>
+              </div>
+              <div className="mt-2.5 space-y-1">
+                <div className="flex justify-between text-[11px] text-muted-foreground">
+                  <span>Design completion</span>
+                  <span className="font-medium">{progressPercent}%</span>
+                </div>
+                <Progress value={progressPercent} className="h-1.5 bg-muted" />
+              </div>
             </div>
-            <ul className="max-h-[520px] overflow-y-auto scrollbar-thin divide-y divide-border/70">
+
+            <ul className="max-h-[540px] overflow-y-auto scrollbar-thin divide-y divide-border/60">
               {project.regions.map((r) => {
                 const a = assignments[r.id];
                 const mat = a ? materials.find((m) => m.id === a.materialId) : undefined;
+                const isSelected = r.id === selectedRegionId;
+                const isHovered = r.id === hoveredRegionId;
+                const swatch = a?.colorChoice ?? mat?.swatchColors?.[0] ?? REGION_TYPE_COLORS[r.type] ?? "#57534E";
+
                 return (
                   <li key={r.id}>
                     <button
-                      className={`w-full text-left px-4 py-3 transition-colors ${r.id === selectedRegionId ? "bg-primary/5" : "hover:bg-secondary/50"}`}
+                      className={`w-full text-left px-4 py-3 transition-all relative ${
+                        isSelected
+                          ? "bg-primary/10 border-l-4 border-l-primary shadow-inner"
+                          : isHovered
+                            ? "bg-secondary/60 border-l-4 border-l-primary/40"
+                            : "border-l-4 border-l-transparent hover:bg-secondary/40"
+                      }`}
                       onClick={() => setSelectedRegionId(r.id)}
-                      aria-current={r.id === selectedRegionId ? "true" : undefined}
+                      onMouseEnter={() => setHoveredRegionId(r.id)}
+                      onMouseLeave={() => setHoveredRegionId(null)}
+                      aria-current={isSelected ? "true" : undefined}
                     >
-                      <div className="flex items-center gap-2">
-                        <span className="h-3 w-3 shrink-0 rounded-sm" style={{ background: REGION_TYPE_COLORS[r.type] ?? "#57534E" }} aria-hidden />
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className="h-4 w-4 shrink-0 rounded-full border border-border shadow-xs"
+                          style={{ background: swatch }}
+                          aria-hidden
+                        />
                         <span className="text-sm font-medium truncate flex-1">{r.label}</span>
-                        {mat ? <Check className="h-3.5 w-3.5 text-primary shrink-0" aria-hidden /> : null}
+                        {mat ? (
+                          <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" aria-label="Assigned" />
+                        ) : (
+                          <span className="h-2 w-2 rounded-full bg-amber-400 shrink-0" title="Needs material" />
+                        )}
                       </div>
-                      <p className="mt-1 text-xs text-muted-foreground truncate pl-5">
-                        {mat ? mat.name : `${REGION_TYPE_LABELS[r.type]} — no material`}
-                      </p>
+                      <div className="mt-1 flex items-center justify-between pl-6 text-xs text-muted-foreground">
+                        <span className="truncate max-w-[170px] font-normal">
+                          {mat ? mat.name : `${REGION_TYPE_LABELS[r.type] ?? r.type}`}
+                        </span>
+                        {!mat ? (
+                          <span className="text-amber-600 font-medium text-[11px]">Pick material →</span>
+                        ) : (
+                          <span className="text-emerald-600 text-[11px] font-medium">Ready</span>
+                        )}
+                      </div>
                     </button>
                   </li>
                 );
@@ -278,56 +338,134 @@ export function DesignStudioStep({
             </ul>
           </div>
 
-          {/* ===== center: house preview with assignments ===== */}
-          <div className="rounded-xl border border-border bg-card overflow-hidden">
+          {/* ===== center: house preview with interactive overlay ===== */}
+          <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden flex flex-col">
+            <div className="px-4 py-3 border-b border-border bg-muted/20 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-semibold">Facade Visualization &amp; Selection</h3>
+                <p className="text-xs text-muted-foreground">Click any surface on your house to assign or change its material</p>
+              </div>
+              {selectedRegion ? (
+                <Badge variant="outline" className="bg-primary/5 text-primary border-primary/30">
+                  Selected: {selectedRegion.label}
+                </Badge>
+              ) : null}
+            </div>
+
             {image ? (
-              <div className="relative">
-                <img src={image.url} alt="Your house with material assignments" className="w-full" draggable={false} />
-                <svg viewBox="0 0 1000 700" className="absolute inset-0 h-full w-full" preserveAspectRatio="none" aria-hidden>
+              <div className="relative bg-muted/30" style={{ aspectRatio: `${svgW} / ${svgH}` }}>
+                <img
+                  src={image.url}
+                  alt="House exterior with material assignments"
+                  className="absolute inset-0 h-full w-full object-fill"
+                  draggable={false}
+                  onLoad={(e) => {
+                    const { naturalWidth, naturalHeight } = e.currentTarget;
+                    if (naturalWidth > 0 && naturalHeight > 0) {
+                      setImageRatio(naturalWidth / naturalHeight);
+                    }
+                  }}
+                />
+                <svg
+                  viewBox={`0 0 ${svgW} ${svgH}`}
+                  className="absolute inset-0 h-full w-full"
+                  aria-label="Click any region to choose material"
+                >
                   {project.regions.map((r) => {
                     const a = assignments[r.id];
-                    const fill = a?.colorChoice ?? (a ? (materials.find((m) => m.id === a.materialId)?.swatchColors[0] ?? REGION_TYPE_COLORS[r.type]) : REGION_TYPE_COLORS[r.type]);
-                    const active = r.id === selectedRegionId;
-                    const w = 1000, h = 700;
-                    const pts = r.polygon.map((p) => `${p.x * w},${p.y * h}`).join(" ");
+                    const mat = a ? materials.find((m) => m.id === a.materialId) : undefined;
+                    const fill = a?.colorChoice ?? (mat?.swatchColors?.[0] ?? REGION_TYPE_COLORS[r.type] ?? "#D97706");
+                    const isSelected = r.id === selectedRegionId;
+                    const isHovered = r.id === hoveredRegionId;
+                    const pts = r.polygon.map((p) => `${p.x * svgW},${p.y * svgH}`).join(" ");
+
+                    const minX = Math.min(...r.polygon.map((p) => p.x)) * svgW;
+                    const minY = Math.min(...r.polygon.map((p) => p.y)) * svgH;
+
                     return (
-                      <polygon
+                      <g
                         key={r.id}
-                        points={pts}
-                        fill={a ? fill : REGION_TYPE_COLORS[r.type]}
-                        fillOpacity={a ? 0.45 : 0.12}
-                        stroke={active ? "#1C1917" : fill}
-                        strokeWidth={active ? 3 : 1.5}
-                        className="cursor-pointer transition-all"
+                        className="cursor-pointer group"
                         onClick={() => setSelectedRegionId(r.id)}
-                      />
+                        onMouseEnter={() => setHoveredRegionId(r.id)}
+                        onMouseLeave={() => setHoveredRegionId(null)}
+                      >
+                        <polygon
+                          points={pts}
+                          fill={fill}
+                          fillOpacity={isSelected ? 0.55 : isHovered ? 0.45 : a ? 0.35 : 0.12}
+                          stroke={isSelected ? "#2563EB" : isHovered ? "#3B82F6" : a ? fill : "#FFFFFF"}
+                          strokeWidth={isSelected ? 3.5 : isHovered ? 2.5 : 1.5}
+                          strokeDasharray={a ? undefined : "4 3"}
+                          className="transition-all"
+                        />
+                        {/* overlay label tag */}
+                        <g className="transition-opacity pointer-events-none" opacity={isSelected || isHovered ? 1 : 0.85}>
+                          <rect
+                            x={Math.max(4, minX + 4)}
+                            y={Math.max(4, minY - 18)}
+                            width={Math.max(r.label.length * 6.8 + 24, 60)}
+                            height={16}
+                            rx={3}
+                            fill={isSelected ? "#2563EB" : fill}
+                            opacity={0.92}
+                          />
+                          <text
+                            x={Math.max(4, minX + 8)}
+                            y={Math.max(4, minY - 6)}
+                            fontSize={9.5}
+                            fill="#FFFFFF"
+                            fontWeight={600}
+                            className="select-none"
+                          >
+                            {r.label.slice(0, 16)} {a ? "✓" : ""}
+                          </text>
+                        </g>
+                      </g>
                     );
                   })}
                 </svg>
               </div>
             ) : null}
-            <div className="p-4 border-t border-border">
-              {/* material swatch legend */}
+
+            {/* material swatch summary bar */}
+            <div className="p-4 border-t border-border bg-card">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Assigned Finishes</span>
+                {assignedCount > 0 ? (
+                  <span className="text-xs text-muted-foreground">{assignedCount} finishes selected</span>
+                ) : null}
+              </div>
               <div className="flex flex-wrap gap-2">
                 {Object.entries(assignments).map(([regionId, a]) => {
                   const r = project.regions.find((x) => x.id === regionId);
                   const mat = materials.find((m) => m.id === a.materialId);
                   if (!r || !mat) return null;
+                  const color = a.colorChoice ?? mat.swatchColors?.[0] ?? "#D97706";
                   return (
-                    <span key={regionId} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/60 pl-1.5 pr-3 py-1 text-xs">
-                      <span className="h-3.5 w-3.5 rounded-full border border-border" style={{ background: a.colorChoice ?? mat.swatchColors[0] }} aria-hidden />
-                      {r.label}: {mat.name.length > 22 ? `${mat.name.slice(0, 22)}…` : mat.name}
-                    </span>
+                    <button
+                      key={regionId}
+                      onClick={() => setSelectedRegionId(regionId)}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-all ${
+                        regionId === selectedRegionId
+                          ? "border-primary bg-primary/10 text-primary font-medium ring-1 ring-primary"
+                          : "border-border bg-secondary/60 hover:bg-secondary text-foreground"
+                      }`}
+                    >
+                      <span className="h-3 w-3 rounded-full border border-border shadow-xs" style={{ background: color }} aria-hidden />
+                      <span className="font-medium">{r.label}:</span>
+                      <span className="text-muted-foreground truncate max-w-[120px]">{mat.name}</span>
+                    </button>
                   );
                 })}
                 {assignedCount === 0 ? (
-                  <p className="text-sm text-muted-foreground">Pick a region on the left, then choose a material →</p>
+                  <p className="text-xs text-muted-foreground italic py-1">No surfaces assigned yet — click any area above to start.</p>
                 ) : null}
               </div>
             </div>
           </div>
 
-          {/* ===== right: material picker / info ===== */}
+          {/* ===== right: material picker / info panel ===== */}
           <div>
             {selectedRegion ? (
               <MaterialPanel
@@ -336,13 +474,24 @@ export function DesignStudioStep({
                 materials={materials}
                 assignment={currentAssignment}
                 material={currentMaterial}
-                onSelect={(materialId) => setAssignment(selectedRegion.id, { materialId, customMaterialRate: null, customLaborRate: null, customWastagePercent: null })}
+                onSelect={(materialId) =>
+                  setAssignment(selectedRegion.id, {
+                    materialId,
+                    customMaterialRate: null,
+                    customLaborRate: null,
+                    customWastagePercent: null,
+                  })
+                }
                 onColor={(hex, name) => setAssignment(selectedRegion.id, { colorChoice: hex, colorName: name })}
                 onClear={() => clearAssignment(selectedRegion.id)}
               />
             ) : (
-              <div className="rounded-xl border border-dashed border-border p-6 text-sm text-muted-foreground">
-                Select a region to assign materials.
+              <div className="rounded-xl border border-dashed border-border p-8 text-center bg-card">
+                <Palette className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
+                <h4 className="text-sm font-semibold">Select an area</h4>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Click any surface in the house photo or select one from the list to assign exterior materials.
+                </p>
               </div>
             )}
           </div>
@@ -357,11 +506,11 @@ export function DesignStudioStep({
 
       {/* bottom action bar */}
       {activeDesign ? (
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-5 py-4">
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card shadow-sm px-5 py-4">
           <div className="text-sm text-muted-foreground">
             {assignedCount === 0
-              ? "Assign materials to at least one region to continue."
-              : `${assignedCount} region${assignedCount > 1 ? "s" : ""} assigned${assignedCount < project.regions.length ? ` · ${project.regions.length - assignedCount} remaining` : ""}`}
+              ? "Assign materials to at least one region to generate visual renders and estimates."
+              : `${assignedCount} of ${totalRegions} region${totalRegions > 1 ? "s" : ""} designed (${progressPercent}%)`}
           </div>
           <div className="flex flex-wrap gap-2.5">
             <Button
@@ -371,7 +520,7 @@ export function DesignStudioStep({
             >
               Skip to estimate
             </Button>
-            <Button onClick={() => onStep("visualize")} disabled={assignedCount === 0 || saveState !== "saved"}>
+            <Button onClick={() => onStep("visualize")} disabled={assignedCount === 0 || saveState === "unsaved"}>
               Continue to visualization <ArrowRight className="h-4 w-4 ml-1.5" aria-hidden />
             </Button>
           </div>
@@ -446,78 +595,106 @@ function MaterialPanel({
   onColor: (hex: string, name: string) => void;
   onClear: () => void;
 }) {
-  const [category, setCategory] = useState<string>(material?.category ?? "PAINT");
-  const [compareMode, setCompareMode] = useState(false);
+  const [category, setCategory] = useState<string>(() => {
+    if (material?.category) return material.category;
+    if (region.type === "BALCONY") return "GLASS_RAILING";
+    if (region.type === "PILLAR") return "STONE_CLADDING";
+    return "PAINT";
+  });
 
-  const suitable = useMemo(
-    () => materials.filter((m) => m.suitableSurfaces.includes(region.type)),
-    [materials, region.type]
+  // All materials in the selected category
+  const categoryMaterials = useMemo(
+    () => materials.filter((m) => m.category === category),
+    [materials, category]
   );
-  const others = useMemo(
-    () => materials.filter((m) => !m.suitableSurfaces.includes(region.type)),
-    [materials, region.type]
-  );
-  const inCategory = (list: MaterialDTO[]) => list.filter((m) => m.category === category);
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-border bg-card p-4">
+      {/* Target surface header */}
+      <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h3 className="text-sm font-semibold flex items-center gap-1.5">
-              <Palette className="h-4 w-4 text-primary" aria-hidden /> {region.label}
-            </h3>
-            <p className="mt-0.5 text-xs text-muted-foreground">{REGION_TYPE_LABELS[region.type]}</p>
+            <div className="flex items-center gap-2">
+              <span
+                className="h-3.5 w-3.5 rounded-full border border-border"
+                style={{ background: REGION_TYPE_COLORS[region.type] ?? "#57534E" }}
+                aria-hidden
+              />
+              <h3 className="text-sm font-semibold text-foreground">{region.label}</h3>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">Surface type: {REGION_TYPE_LABELS[region.type] ?? region.type}</p>
           </div>
           {assignment ? (
-            <Button variant="ghost" size="sm" className="h-7 text-xs text-destructive hover:text-destructive" onClick={onClear}>
-              Remove
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={onClear}
+            >
+              <Trash2 className="h-3.5 w-3.5 mr-1" /> Remove
             </Button>
           ) : null}
         </div>
       </div>
 
-      {/* current selection details */}
+      {/* Currently assigned material card & color swatches */}
       {material && assignment ? (
-        <div className="rounded-xl border border-primary/30 bg-primary/[0.04] p-4 space-y-3">
+        <div className="rounded-xl border border-primary/40 bg-primary/[0.04] p-4 space-y-3.5 shadow-sm">
           <div className="flex items-center justify-between gap-2">
-            <h4 className="text-sm font-semibold">{material.name}</h4>
-            <Badge className="font-normal">{CATEGORY_LABELS[material.category]}</Badge>
+            <div>
+              <span className="text-[10px] font-semibold tracking-wider text-primary uppercase">Active Material</span>
+              <h4 className="text-sm font-semibold text-foreground">{material.name}</h4>
+            </div>
+            <Badge className="font-normal text-xs">{CATEGORY_LABELS[material.category]}</Badge>
           </div>
 
           {/* color options */}
           {material.colorOptions.length > 0 ? (
-            <div>
-              <p className="text-xs font-medium text-muted-foreground mb-2">Color / shade</p>
-              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Color options">
+            <div className="pt-1 border-t border-border/60">
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-xs font-semibold text-foreground">Select Color / Shade</p>
+                {assignment.colorName ? (
+                  <span className="text-xs text-primary font-medium">{assignment.colorName}</span>
+                ) : null}
+              </div>
+              <div className="flex flex-wrap gap-2.5" role="radiogroup" aria-label="Color options">
                 {material.colorOptions.map((c) => {
-                  const selected = assignment.colorChoice === c.hex;
+                  const isSelected =
+                    assignment.colorChoice?.toLowerCase() === c.hex.toLowerCase() ||
+                    (!assignment.colorChoice && material.colorOptions[0]?.hex === c.hex);
                   return (
                     <button
                       key={c.hex}
                       role="radio"
-                      aria-checked={selected}
+                      aria-checked={isSelected}
                       title={c.name}
                       onClick={() => onColor(c.hex, c.name)}
-                      className={`h-8 w-8 rounded-full border-2 transition-all ${selected ? "border-primary ring-2 ring-ring scale-110" : "border-border hover:scale-105"}`}
+                      className={`h-9 w-9 rounded-full border-2 transition-all relative flex items-center justify-center ${
+                        isSelected
+                          ? "border-primary ring-2 ring-primary ring-offset-2 ring-offset-background scale-110 shadow-sm"
+                          : "border-border hover:scale-105"
+                      }`}
                       style={{ background: c.hex }}
                     >
+                      {isSelected ? <Check className="h-4 w-4 text-white drop-shadow-md" /> : null}
                       <span className="sr-only">{c.name}</span>
                     </button>
                   );
                 })}
               </div>
-              {assignment.colorName ? <p className="mt-1.5 text-xs text-muted-foreground">{assignment.colorName}</p> : null}
             </div>
           ) : null}
 
-          {/* quick facts */}
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+          {/* Quick facts */}
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs pt-2 border-t border-border/60">
             <Fact label="Finish" value={material.finish} />
-            <Fact label={material.coverage ? "Coverage" : "Pricing"} value={material.coverage ? `${material.coverage} sq.ft / ${material.unit}` : `per ${material.unit}`} />
-            <Fact label="Material rate" value={formatINR(material.materialRate)} />
             <Fact
-              label="Labor rate"
+              label={material.coverage ? "Coverage" : "Pricing Basis"}
+              value={material.coverage ? `${material.coverage} sq.ft / ${material.unit}` : `per ${material.unit}`}
+            />
+            <Fact label="Material Rate" value={`${formatINR(material.materialRate)} / ${material.unit}`} />
+            <Fact
+              label="Labor Rate"
               value={
                 material.laborBasis === "per_sqft"
                   ? `${formatINR(material.laborRate)}/sq.ft`
@@ -526,115 +703,162 @@ function MaterialPanel({
                     : `${formatINR(material.laborRate)}/${material.unit}`
               }
             />
-            <Fact label="Wastage allowance" value={`${material.wastagePercent}%`} />
-            <Fact label="Unit" value={material.unit} />
+            <Fact label="Wastage Allowance" value={`${material.wastagePercent}%`} />
+            <Fact label="Durability" value={`${material.durabilityRating}/5 Rating`} />
           </dl>
 
-          {/* ratings */}
-          <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs">
-            <Rating icon={ShieldCheck} label="Durability" value={material.durabilityRating} />
-            <Rating icon={Wrench} label="Low maintenance" value={6 - material.maintenanceRating} />
-          </div>
-
-          {/* deep info */}
-          <details className="group text-xs">
-            <summary className="cursor-pointer font-medium text-primary flex items-center gap-1">
-              <Info className="h-3.5 w-3.5" aria-hidden /> Full material profile
+          {/* collapsible full details */}
+          <details className="group text-xs pt-1">
+            <summary className="cursor-pointer font-medium text-primary flex items-center gap-1 hover:underline">
+              <Info className="h-3.5 w-3.5" aria-hidden /> Detailed material profile &amp; tips
             </summary>
-            <div className="mt-2.5 space-y-3 text-muted-foreground">
+            <div className="mt-2.5 space-y-2.5 text-muted-foreground p-3 rounded-lg bg-card border border-border/80">
               <p>{material.description}</p>
               <div>
-                <p className="font-medium text-foreground">Recommended usage</p>
+                <p className="font-semibold text-foreground">Recommended usage</p>
                 <p className="mt-0.5">{material.recommendedUsage}</p>
               </div>
               <div>
-                <p className="font-medium text-foreground">Advantages</p>
+                <p className="font-semibold text-foreground">Key advantages</p>
                 <ul className="mt-0.5 space-y-0.5">
-                  {material.advantages.map((a) => <li key={a} className="flex gap-1.5"><Check className="h-3 w-3 mt-0.5 text-primary shrink-0" aria-hidden />{a}</li>)}
+                  {material.advantages.map((a) => (
+                    <li key={a} className="flex gap-1.5 items-start">
+                      <Check className="h-3 w-3 mt-0.5 text-emerald-600 shrink-0" />
+                      <span>{a}</span>
+                    </li>
+                  ))}
                 </ul>
               </div>
-              <div>
-                <p className="font-medium text-foreground">Limitations</p>
-                <ul className="mt-0.5 space-y-0.5">
-                  {material.limitations.map((l) => <li key={l} className="flex gap-1.5"><span className="text-amber-600 mt-0.5" aria-hidden>!</span>{l}</li>)}
-                </ul>
-              </div>
-              {material.coverageNote ? <p className="italic">{material.coverageNote}</p> : null}
+              {material.limitations.length > 0 ? (
+                <div>
+                  <p className="font-semibold text-foreground">Good to know</p>
+                  <ul className="mt-0.5 space-y-0.5">
+                    {material.limitations.map((l) => (
+                      <li key={l} className="flex gap-1.5 items-start">
+                        <span className="text-amber-500 font-bold">·</span>
+                        <span>{l}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
             </div>
           </details>
         </div>
       ) : null}
 
-      {/* category tabs */}
-      <div className="rounded-xl border border-border bg-card overflow-hidden">
-        <div className="px-4 pt-3 pb-2 flex items-center justify-between">
-          <h4 className="text-sm font-semibold">Choose a material</h4>
-          <button
-            className="text-xs text-primary hover:underline"
-            onClick={() => setCompareMode((m) => !m)}
-            aria-pressed={compareMode}
-          >
-            {compareMode ? "Hide comparison" : "Compare all"}
-          </button>
-        </div>
-        <div className="flex gap-1.5 overflow-x-auto scrollbar-thin px-4 pb-2.5" role="tablist" aria-label="Material categories">
-          {CATEGORY_ORDER.map((c) => {
-            const count = suitable.filter((m) => m.category === c).length;
-            if (count === 0 && !compareMode) return null;
-            return (
-              <button
-                key={c}
-                role="tab"
-                aria-selected={category === c}
-                onClick={() => setCategory(c)}
-                className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
-                  category === c ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground hover:bg-secondary/70"
-                }`}
-              >
-                {CATEGORY_LABELS[c]}
-              </button>
-            );
-          })}
+      {/* Category selector tabs with icons */}
+      <div className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
+        <div className="px-4 pt-3.5 pb-2 border-b border-border bg-muted/20 flex items-center justify-between">
+          <h4 className="text-sm font-semibold flex items-center gap-1.5">
+            <Palette className="h-4 w-4 text-primary" /> Choose Material Category
+          </h4>
+          <span className="text-xs text-muted-foreground">{categoryMaterials.length} options</span>
         </div>
 
-        {/* material list */}
-        <ul className="divide-y divide-border/70 max-h-[420px] overflow-y-auto scrollbar-thin border-t border-border">
-          {(compareMode ? [...inCategory(suitable), ...inCategory(others)] : inCategory(suitable)).map((m) => {
-            const isCurrent = assignment?.materialId === m.id;
-            const isSuitable = m.suitableSurfaces.includes(region.type);
-            return (
-              <li key={m.id}>
+        {/* Category tabs */}
+        <div className="p-3 border-b border-border bg-card/60">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5" role="tablist" aria-label="Material categories">
+            {CATEGORY_ORDER.map((c) => {
+              const Icon = CATEGORY_ICONS[c] ?? Palette;
+              const isSelected = category === c;
+              const isRecommended = materials.some(
+                (m) => m.category === c && m.suitableSurfaces.includes(region.type)
+              );
+
+              return (
                 <button
-                  className={`w-full text-left px-4 py-3 transition-colors ${isCurrent ? "bg-primary/5" : "hover:bg-secondary/50"}`}
-                  onClick={() => onSelect(m.id)}
-                  aria-pressed={isCurrent}
+                  key={c}
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setCategory(c)}
+                  className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-all text-left relative ${
+                    isSelected
+                      ? "bg-primary text-primary-foreground shadow-sm font-semibold"
+                      : "bg-secondary/70 hover:bg-secondary text-secondary-foreground hover:text-foreground"
+                  }`}
                 >
-                  <div className="flex items-center gap-2.5">
-                    <span className="flex h-8 w-8 shrink-0 rounded-lg overflow-hidden border border-border" aria-hidden>
-                      {m.swatchColors.slice(0, 3).map((c) => (
-                        <span key={c} className="flex-1" style={{ background: c }} />
-                      ))}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium truncate">{m.name}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {formatINR(m.materialRate)}/{m.unit}
-                        {m.coverage ? ` · ${m.coverage} sq.ft coverage` : ""}
-                        {!isSuitable ? " · rarely used here" : ""}
-                      </p>
-                    </div>
-                    {isCurrent ? <Check className="h-4 w-4 text-primary shrink-0" aria-hidden /> : <ChevronRight className="h-4 w-4 text-muted-foreground/40 shrink-0" aria-hidden />}
-                  </div>
+                  <Icon className={`h-3.5 w-3.5 shrink-0 ${isSelected ? "text-primary-foreground" : "text-primary"}`} />
+                  <span className="truncate">{CATEGORY_LABELS[c]}</span>
+                  {isRecommended && !isSelected ? (
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0 ml-auto" title="Recommended for this surface" />
+                  ) : null}
                 </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Material items list */}
+        <div className="p-3">
+          <ul className="space-y-2.5 max-h-[380px] overflow-y-auto scrollbar-thin pr-1">
+            {categoryMaterials.map((m) => {
+              const isAssigned = assignment?.materialId === m.id;
+              const isSuitable = m.suitableSurfaces.includes(region.type);
+
+              return (
+                <li key={m.id}>
+                  <div
+                    className={`rounded-lg border p-3 transition-all ${
+                      isAssigned
+                        ? "border-primary bg-primary/[0.06] shadow-sm ring-1 ring-primary/40"
+                        : "border-border hover:border-border/80 hover:bg-muted/40"
+                    }`}
+                  >
+                    <div className="flex items-start gap-3">
+                      {/* Swatch Preview */}
+                      <div className="flex flex-col gap-0.5 shrink-0 h-10 w-9 rounded-md overflow-hidden border border-border/80 shadow-2xs">
+                        {m.swatchColors.slice(0, 3).map((hex, idx) => (
+                          <div key={idx} className="flex-1 w-full" style={{ background: hex }} />
+                        ))}
+                      </div>
+
+                      {/* Info */}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <p className="text-xs font-semibold text-foreground truncate">{m.name}</p>
+                          {isSuitable ? (
+                            <Badge variant="outline" className="text-[10px] px-1.5 py-0 bg-emerald-500/10 text-emerald-700 border-emerald-500/20">
+                              Recommended
+                            </Badge>
+                          ) : null}
+                        </div>
+                        <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-1">{m.finish} · {m.description}</p>
+                        <div className="mt-1.5 flex items-center justify-between">
+                          <span className="text-xs font-semibold text-foreground">
+                            {formatINR(m.materialRate)}
+                            <span className="text-[11px] font-normal text-muted-foreground">/{m.unit}</span>
+                          </span>
+
+                          <Button
+                            size="sm"
+                            variant={isAssigned ? "default" : "outline"}
+                            className="h-7 text-xs px-2.5 rounded-md"
+                            onClick={() => onSelect(m.id)}
+                          >
+                            {isAssigned ? (
+                              <>
+                                <Check className="h-3 w-3 mr-1" /> Applied
+                              </>
+                            ) : (
+                              "Apply"
+                            )}
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+
+            {categoryMaterials.length === 0 ? (
+              <li className="py-8 text-center text-xs text-muted-foreground">
+                No materials currently found in this category.
               </li>
-            );
-          })}
-          {(compareMode ? [...inCategory(suitable), ...inCategory(others)] : inCategory(suitable)).length === 0 ? (
-            <li className="px-4 py-6 text-sm text-muted-foreground text-center">
-              No {CATEGORY_LABELS[category].toLowerCase()} here. Try another category.
-            </li>
-          ) : null}
-        </ul>
+            ) : null}
+          </ul>
+        </div>
       </div>
     </div>
   );
@@ -643,22 +867,8 @@ function MaterialPanel({
 function Fact({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="font-medium mt-0.5">{value}</dd>
-    </div>
-  );
-}
-
-function Rating({ icon: Icon, label, value }: { icon: typeof ShieldCheck; label: string; value: number }) {
-  return (
-    <div className="flex items-center gap-1.5">
-      <Icon className="h-3.5 w-3.5 text-primary" aria-hidden />
-      <span className="text-muted-foreground">{label}</span>
-      <span className="flex gap-0.5" aria-label={`${label}: ${value} out of 5`}>
-        {[1, 2, 3, 4, 5].map((i) => (
-          <span key={i} className={`h-2 w-2 rounded-full ${i <= value ? "bg-primary" : "bg-border"}`} aria-hidden />
-        ))}
-      </span>
+      <dt className="text-muted-foreground text-[11px]">{label}</dt>
+      <dd className="font-semibold text-foreground mt-0.5 text-xs">{value}</dd>
     </div>
   );
 }

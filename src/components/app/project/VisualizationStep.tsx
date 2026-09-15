@@ -34,7 +34,7 @@ export function VisualizationStep({
   const [jobId, setJobId] = useState<string | null>(null);
   const [job, setJob] = useState<JobDTO | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [compareMode, setCompareMode] = useState<"slider" | "side">("slider");
+  const [compareMode, setCompareMode] = useState<"slider" | "side">("side");
   const [compareWith, setCompareWith] = useState<string>("original");
   const [versionsOpen, setVersionsOpen] = useState(false);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -58,6 +58,7 @@ export function VisualizationStep({
         if (res.job.status === "COMPLETED") {
           stopPolling();
           await refetch();
+          setCompareMode("side"); // show side-by-side view first
           setError(null);
         } else if (res.job.status === "FAILED") {
           stopPolling();
@@ -79,6 +80,7 @@ export function VisualizationStep({
       const res = await api.post<{ jobId: string }>(`/api/designs/${design.id}/generate`);
       setJobId(res.jobId);
       setJob(null);
+      setCompareMode("side"); // show side-by-side view first
       await refetch();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Couldn't start generation. Please try again.");

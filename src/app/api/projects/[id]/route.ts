@@ -17,12 +17,30 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     const { id } = await params;
     const project = await ownedProject(user, id);
 
-    const [images, regions, analyses, designs, measurementProfiles] = await Promise.all([
-      db.projectImage.findMany({ where: { projectId: project.id }, orderBy: { createdAt: "asc" } }),
-      db.detectedRegion.findMany({ where: { projectId: project.id }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] }),
-      db.analysisResult.findMany({ where: { projectId: project.id }, orderBy: { createdAt: "desc" }, take: 1 }),
+    const images = await db.projectImage.findMany({
+      where: { projectId: project.id },
+      orderBy: { createdAt: "asc" },
+    });
+
+    // Determine the currently active ORIGINAL image (most recently uploaded)
+    const activeOriginal = [...images].reverse().find((i) => i.kind === "ORIGINAL");
+
+    const [regions, analyses, designs, measurementProfiles] = await Promise.all([
+      activeOriginal
+        ? db.detectedRegion.findMany({
+            where: { projectId: project.id, imageId: activeOriginal.id },
+            orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+          })
+        : Promise.resolve([]),
+      activeOriginal
+        ? db.analysisResult.findMany({
+            where: { projectId: project.id, imageId: activeOriginal.id },
+            orderBy: { createdAt: "desc" },
+            take: 1,
+          })
+        : Promise.resolve([]),
       db.design.findMany({
-        where: { projectId: project.id },
+        where: { projectId: project.id, status: { not: "ARCHIVED" } },
         orderBy: { createdAt: "asc" },
         include: {
           assignments: { include: { region: true, material: true } },

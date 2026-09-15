@@ -1,31 +1,53 @@
-// Debug: test the image edit API directly with the sample house
-import ZAI from "z-ai-web-dev-sdk";
+// Test script: test the deterministic visualization engine directly with sample data
 import { readFile, writeFile } from "fs/promises";
+import { composeDeterministicVisualization } from "../src/lib/imaging/composer";
 
 async function main() {
-  const zai = await ZAI.create();
   const buf = await readFile("storage/seed/sample-house.jpg");
-  const dataUrl = `data:image/jpeg;base64,${buf.toString("base64")}`;
-  console.log("image bytes:", buf.length);
+  console.log("original image bytes:", buf.length);
 
-  try {
-    const response = await zai.images.generations.edit({
-      prompt:
-        "Photorealistic exterior renovation: repaint the main walls of this exact house in warm white premium paint, install a frameless glass railing on the second floor balcony. Preserve the building's exact geometry, structure, roof shape, window positions and sizes, door positions, balconies and all architectural proportions. Do NOT add floors, change the roofline, move windows or doors. Keep the surrounding environment unchanged. Professional architectural photograph, realistic.",
-      images: [{ url: dataUrl }],
-      size: "1344x768",
-    } as never);
-    console.log("response keys:", Object.keys(response ?? {}));
-    console.log("data length:", response?.data?.length);
-    const b64 = response?.data?.[0]?.base64;
-    console.log("base64 length:", b64?.length ?? "none");
-    if (b64) {
-      await writeFile("storage/seed/test-viz.png", Buffer.from(b64, "base64"));
-      console.log("saved storage/seed/test-viz.png");
-    }
-  } catch (err) {
-    console.error("EDIT FAILED:", err instanceof Error ? err.message : err);
-  }
+  const res = await composeDeterministicVisualization({
+    originalBuffer: buf,
+    regions: [
+      {
+        id: "wall-1",
+        type: "WALL",
+        label: "Main Facade",
+        polygon: [
+          { x: 0.15, y: 0.2 },
+          { x: 0.85, y: 0.2 },
+          { x: 0.85, y: 0.85 },
+          { x: 0.15, y: 0.85 },
+        ],
+      },
+      {
+        id: "window-1",
+        type: "WINDOW",
+        label: "Center Window",
+        polygon: [
+          { x: 0.35, y: 0.35 },
+          { x: 0.65, y: 0.35 },
+          { x: 0.65, y: 0.65 },
+          { x: 0.35, y: 0.65 },
+        ],
+      },
+    ],
+    assignments: [
+      {
+        regionId: "wall-1",
+        material: {
+          name: "Apex Ultima",
+          category: "PAINT",
+          finish: "Matte",
+        },
+        colorChoice: "#D97706", // Terracotta
+      },
+    ],
+  });
+
+  console.log(`Rendered in ${res.performanceMs}ms, output bytes: ${res.imageBuffer.length}`);
+  await writeFile("storage/seed/test-viz.png", res.imageBuffer);
+  console.log("saved storage/seed/test-viz.png");
 }
 
-main();
+main().catch(console.error);
