@@ -84,8 +84,23 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
         : null,
     });
 
-    const originalBuf = await storage.get(originalImage.storageKey);
-    const redesignBuf = generated ? await storage.get(generated.storageKey) : null;
+    let originalBuf: Buffer;
+    try {
+      originalBuf = await storage.get(originalImage.storageKey);
+    } catch (err) {
+      log.error("Failed to load original image for report", { err });
+      throw Errors.badRequest("Could not retrieve original image from storage. Please re-upload your photo.");
+    }
+
+    let redesignBuf: Buffer | null = null;
+    if (generated) {
+      try {
+        redesignBuf = await storage.get(generated.storageKey);
+      } catch (err) {
+        log.warn("Could not load generated redesign image for report; proceeding with original only", { err });
+        redesignBuf = null;
+      }
+    }
 
     const reportData: ReportData = {
       projectName: project.name,

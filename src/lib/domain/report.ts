@@ -150,7 +150,47 @@ class Doc {
 
   sanitize(t: string): string {
     if (!t) return "";
-    return this.isStandardFont ? t.replace(/₹/g, "Rs. ") : t;
+    let s = String(t)
+      .replace(/₹/g, "Rs. ")
+      .replace(/−/g, "-")
+      .replace(/≈/g, "~")
+      .replace(/[“”]/g, '"')
+      .replace(/[‘’]/g, "'")
+      .replace(/[–—]/g, "-")
+      .replace(/•/g, "*")
+      .replace(/·/g, "-")
+      .replace(/×/g, "x");
+    if (this.isStandardFont) {
+      // Replace any character outside printable WinAnsi / ASCII with safe space
+      s = s.replace(/[^\x20-\x7E\xA0-\xFF]/g, " ");
+    }
+    return s;
+  }
+
+  safeWidth(f: PDFFont, text: string, size: number): number {
+    try {
+      return f.widthOfTextAtSize(text, size);
+    } catch {
+      const ascii = text.replace(/[^\x20-\x7E]/g, " ");
+      try {
+        return f.widthOfTextAtSize(ascii, size);
+      } catch {
+        return text.length * size * 0.5;
+      }
+    }
+  }
+
+  safeDrawText(text: string, opts: { x: number; y: number; size: number; font: PDFFont; color?: ReturnType<typeof rgb> }) {
+    try {
+      this.page.drawText(text, opts);
+    } catch {
+      const ascii = text.replace(/[^\x20-\x7E]/g, " ");
+      try {
+        this.page.drawText(ascii, opts);
+      } catch {
+        // Fallback: omit text rather than aborting report generation
+      }
+    }
   }
 
   text(t: string, opts: { size?: number; bold?: boolean; color?: ReturnType<typeof rgb>; x?: number; maxW?: number } = {}) {
@@ -162,18 +202,19 @@ class Doc {
     const lines = this.wrap(cleanText, f, size, maxW);
     for (const line of lines) {
       this.ensureSpace(size + 6);
-      this.page.drawText(line, { x, y: this.y - size, size, font: f, color: opts.color ?? INK });
+      this.safeDrawText(line, { x, y: this.y - size, size, font: f, color: opts.color ?? INK });
       this.y -= size + 4.5;
     }
   }
 
   wrap(t: string, font: PDFFont, size: number, maxW: number): string[] {
-    const words = t.split(/\s+/);
+    const clean = this.sanitize(t);
+    const words = clean.split(/\s+/);
     const lines: string[] = [];
     let cur = "";
     for (const w of words) {
       const test = cur ? `${cur} ${w}` : w;
-      if (font.widthOfTextAtSize(test, size) > maxW && cur) {
+      if (this.safeWidth(font, test, size) > maxW && cur) {
         lines.push(cur);
         cur = w;
       } else {
@@ -187,7 +228,8 @@ class Doc {
   sectionTitle(title: string) {
     this.ensureSpace(48);
     this.y -= 14;
-    this.page.drawText(title.toUpperCase(), {
+    const clean = this.sanitize(title).toUpperCase();
+    this.safeDrawText(clean, {
       x: this.margin,
       y: this.y - 12,
       size: 11,
@@ -221,9 +263,9 @@ class Doc {
       const w = widths[i];
       const f = c.bold ? this.bold : this.font;
       const clean = this.sanitize(c.text);
-      const tw = f.widthOfTextAtSize(clean, size);
+      const tw = this.safeWidth(f, clean, size);
       const tx = c.align === "right" ? x + w - tw - 4 : x;
-      this.page.drawText(clean.slice(0, 60), {
+      this.safeDrawText(clean.slice(0, 60), {
         x: tx,
         y: this.y - rowH + 8,
         size,
@@ -244,17 +286,17 @@ class Doc {
   async embedImageSafe(buf: Buffer): Promise<PDFImage | null> {
     if (!buf || buf.length < 4) return null;
     try {
-      if (buf[0] === 0x89 && buf[1] === 0x50) {
-        return await this.doc.embedPng(buf);
-      }
-      if (buf[0] === 0xff && buf[1] === 0xd8) {
-        return await this.doc.embedJpg(buf);
-      }
-      const jpegBuf = await sharp(buf).jpeg({ quality: 85 }).toBuffer();
+      // Downsample to max 1200px and compress to JPEG for fast, compact PDFs
+      const jpegBuf = await sharp(buf, { failOn: "none" })
+        .resize(1200, 1200, { fit: "inside", withoutEnlargement: true })
+        .jpeg({ quality: 80 })
+        .toBuffer();
       return await this.doc.embedJpg(jpegBuf);
     } catch {
       try {
-        const jpegBuf = await sharp(buf).jpeg({ quality: 85 }).toBuffer();
+        if (buf[0] === 0x89 && buf[1] === 0x50) return await this.doc.embedPng(buf);
+        if (buf[0] === 0xff && buf[1] === 0xd8) return await this.doc.embedJpg(buf);
+        const jpegBuf = await sharp(buf, { failOn: "none" }).jpeg({ quality: 80 }).toBuffer();
         return await this.doc.embedJpg(jpegBuf);
       } catch {
         return null;
@@ -281,11 +323,11 @@ export async function generateRenovationReport(data: ReportData): Promise<Buffer
 
   // ============ COVER ============
   d.y = d.height - 120;
-  d.page.drawText("EXTERIOR RENOVATION PLAN", { x: d.margin, y: d.y, size: 10, font: d.bold, color: ACCENT });
+  d.safeDrawText("EXTERIOR RENOVATION PLAN", { x: d.margin, y: d.y, size: 10, font: d.bold, color: ACCENT });
   d.y -= 34;
   const titleLines = d.wrap(data.projectName, d.bold, 30, d.width - d.margin * 2);
   for (const line of titleLines) {
-    d.page.drawText(line, { x: d.margin, y: d.y - 30, size: 30, font: d.bold, color: INK });
+    d.safeDrawText(line, { x: d.margin, y: d.y - 30, size: 30, font: d.bold, color: INK });
     d.y -= 38;
   }
   d.y -= 6;
@@ -373,7 +415,7 @@ export async function generateRenovationReport(data: ReportData): Promise<Buffer
     [
       { text: "Net paintable wall area", bold: true },
       { text: `${data.measurements.wall.net.toLocaleString("en-IN")}`, align: "right", bold: true },
-      { text: `gross ${data.measurements.wall.gross.toLocaleString("en-IN")} − openings ${data.measurements.wall.openings.toLocaleString("en-IN")}`, align: "right" },
+      { text: `gross ${data.measurements.wall.gross.toLocaleString("en-IN")} - openings ${data.measurements.wall.openings.toLocaleString("en-IN")}`, align: "right" },
       { text: CONF_LABELS[data.measurements.wall.confidence] ?? "", align: "right" },
     ],
     mW,
@@ -442,7 +484,7 @@ export async function generateRenovationReport(data: ReportData): Promise<Buffer
   );
   d.y -= 6;
   d.text(
-    `Estimated range: ${formatINR(data.estimate.lowEstimate)} — ${formatINR(data.estimate.highEstimate)}  ·  Total renovated area ≈ ${data.estimate.totalArea.toLocaleString("en-IN")} sq.ft`,
+    `Estimated range: ${formatINR(data.estimate.lowEstimate)} - ${formatINR(data.estimate.highEstimate)}  ·  Total renovated area ~ ${data.estimate.totalArea.toLocaleString("en-IN")} sq.ft`,
     { size: 9.5, bold: true, color: ACCENT }
   );
 

@@ -180,22 +180,15 @@ export async function composeDeterministicVisualization(params: {
 
   const { originalBuffer, regions, assignments } = params;
 
-  // 1. Decode original image to raw RGBA pixels (capped at 1536px for fast rendering)
-  let baseImg = sharp(originalBuffer, { failOn: "none" }).ensureAlpha();
-  const meta = await baseImg.metadata();
-  let width = meta.width ?? 1024;
-  let height = meta.height ?? 1024;
+  // 1. Decode original image to raw RGBA pixels (capped at 1280px for ultra-fast compositing and crisp display)
+  const { data: rawPixels, info } = await sharp(originalBuffer, { failOn: "none" })
+    .resize(1280, 1280, { fit: "inside", withoutEnlargement: true })
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const width = info.width;
+  const height = info.height;
 
-  // Reduced from 1920→1536 — 35% fewer pixels, proportionally faster compositing
-  if (width > 1536 || height > 1536) {
-    const resizedBuf = await baseImg.resize(1536, 1536, { fit: "inside", withoutEnlargement: true }).toBuffer();
-    baseImg = sharp(resizedBuf, { failOn: "none" }).ensureAlpha();
-    const resizedMeta = await baseImg.metadata();
-    width = resizedMeta.width ?? width;
-    height = resizedMeta.height ?? height;
-  }
-
-  const { data: rawPixels } = await baseImg.raw().toBuffer({ resolveWithObject: true });
   // Typed arrays for faster indexing (no bounds checks in V8)
   const src = new Uint8Array(rawPixels.buffer, rawPixels.byteOffset, rawPixels.length);
   const out = new Uint8Array(src.length);
@@ -301,11 +294,11 @@ export async function composeDeterministicVisualization(params: {
     }
   }
 
-  // 5. Encode to PNG — compressionLevel 2 is ~2-3× faster than 4 with <5% size increase
+  // 5. Encode to PNG — compressionLevel 1 is fastest encoding in libpng
   const imageBuffer = await sharp(Buffer.from(out.buffer, out.byteOffset, out.byteLength), {
     raw: { width, height, channels: 4 },
   })
-    .png({ compressionLevel: 2 })
+    .png({ compressionLevel: 1 })
     .toBuffer();
 
   const performanceMs = Date.now() - startTime;

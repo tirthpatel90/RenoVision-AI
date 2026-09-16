@@ -78,8 +78,8 @@ export async function updateJob(jobId: string, patch: JobPatch) {
   await db.job.update({ where: { id: jobId }, data });
 }
 
-/** Fire-and-forget wrapper: marks job steps as it runs; always reaches a terminal state. */
-export function runJob(jobId: string, task: (ctx: JobContext) => Promise<unknown>) {
+/** Execution wrapper: marks job steps as it runs; always reaches a terminal state. Returns Promise for serverless lifecycle management. */
+export function runJob(jobId: string, task: (ctx: JobContext) => Promise<unknown>): Promise<void> {
   let cachedSteps: JobStep[] | null = null;
   let isFirstStep = true;
 
@@ -117,7 +117,7 @@ export function runJob(jobId: string, task: (ctx: JobContext) => Promise<unknown
     },
   };
 
-  (async () => {
+  return (async () => {
     try {
       await ctx.begin();
       const result = await task(ctx);
@@ -126,9 +126,24 @@ export function runJob(jobId: string, task: (ctx: JobContext) => Promise<unknown
       const message =
         err instanceof Error && "userMessage" in err
           ? (err as { userMessage: string }).userMessage
-          : "Something went wrong while processing. Your work is saved — please retry.";
+          : err instanceof Error
+            ? err.message
+            : "Something went wrong while processing. Your work is saved — please retry.";
       log.error(`job ${jobId} failed`, { err: err instanceof Error ? err.message : String(err) });
       await updateJob(jobId, { status: "FAILED", error: message }).catch(() => undefined);
+
+      // Clean up any dangling GENERATING status
+      try {
+        const jobRecord = await db.job.findUnique({ where: { id: jobId }, select: { designId: true, projectId: true } });
+        if (jobRecord?.designId) {
+          await db.design.updateMany({ where: { id: jobRecord.designId, status: "GENERATING" }, data: { status: "FAILED" } }).catch(() => undefined);
+        }
+        if (jobRecord?.projectId) {
+          await db.project.updateMany({ where: { id: jobRecord.projectId, status: "GENERATING" }, data: { status: "FAILED" } }).catch(() => undefined);
+        }
+      } catch {
+        /* ignore DB cleanup errors */
+      }
     }
   })();
 }

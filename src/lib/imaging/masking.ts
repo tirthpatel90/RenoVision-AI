@@ -31,17 +31,12 @@ export function buildMaskSvg(outer: Polygon, holes: Polygon[], width: number, he
     .map((h) => polygonToSvgPath(h, width, height))
     .filter((d) => d.length > 0)
     .map((d) => `<path d="${d}" fill="black" />`)
-    .join("\n      ");
+    .join("\n  ");
 
   return `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <mask id="poly-mask">
-      <rect width="${width}" height="${height}" fill="black" />
-      <path d="${outerPath}" fill="white" />
-      ${holePaths}
-    </mask>
-  </defs>
-  <rect width="${width}" height="${height}" fill="white" mask="url(#poly-mask)" />
+  <rect width="${width}" height="${height}" fill="black" />
+  <path d="${outerPath}" fill="white" />
+  ${holePaths}
 </svg>`;
 }
 
@@ -59,7 +54,6 @@ export async function renderPolygonMask(
 ): Promise<Buffer> {
   const svg = buildMaskSvg(outer, holes, width, height);
   const { data } = await sharp(Buffer.from(svg))
-    .resize(width, height)
     .greyscale()
     .raw()
     .toBuffer({ resolveWithObject: true });

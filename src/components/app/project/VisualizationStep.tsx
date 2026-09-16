@@ -52,6 +52,7 @@ export function VisualizationStep({
   // poll active job
   useEffect(() => {
     if (!jobId) return;
+    const startTime = Date.now();
     const poll = async () => {
       try {
         const res = await api.get<{ job: JobDTO }>(`/api/jobs/${jobId}`);
@@ -67,12 +68,15 @@ export function VisualizationStep({
         } else if (res.job.status === "FAILED") {
           stopPolling();
           setError(res.job.error ?? "Generation failed. Your design is safe — please retry.");
+        } else if (Date.now() - startTime > 60_000) {
+          stopPolling();
+          setError("Generation took longer than expected. Your design choices are safe — please retry.");
         }
       } catch {
         /* transient poll errors ignored */
       }
     };
-    pollRef.current = setInterval(poll, 800);
+    pollRef.current = setInterval(poll, 600);
     poll();
     return () => stopPolling();
   }, [jobId]);

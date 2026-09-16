@@ -5,7 +5,7 @@
 // save version + generated image → mark design GENERATED.
 // Failures never corrupt design state (previous generated image is preserved).
 
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import sharp from "sharp";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
@@ -100,8 +100,8 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     // Pre-load image buffer from storage (overlaps with DB writes above on Vercel)
     const preloadedBuffer = await storage.get(image.storageKey);
 
-    // fire-and-forget job execution
-    runJob(jobId, async (ctx) => {
+    // Execute job: registered with after() so Vercel serverless keeps container alive
+    const jobPromise = runJob(jobId, async (ctx) => {
       let resultBuffer: Buffer | null = null;
       let promptUsed = "";
 
@@ -188,6 +188,10 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
 
       return { imageId, designId: design.id };
     });
+
+    if (typeof after === "function") {
+      after(jobPromise);
+    }
 
     log.info("visualization job queued", { jobId, designId: design.id });
     return NextResponse.json({ jobId }, { status: 202 });
