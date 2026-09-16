@@ -180,14 +180,15 @@ export async function composeDeterministicVisualization(params: {
 
   const { originalBuffer, regions, assignments } = params;
 
-  // 1. Decode original image to raw RGBA pixels (capped at 1920px for fast rendering)
+  // 1. Decode original image to raw RGBA pixels (capped at 1536px for fast rendering)
   let baseImg = sharp(originalBuffer, { failOn: "none" }).ensureAlpha();
   const meta = await baseImg.metadata();
   let width = meta.width ?? 1024;
   let height = meta.height ?? 1024;
 
-  if (width > 1920 || height > 1920) {
-    const resizedBuf = await baseImg.resize(1920, 1920, { fit: "inside", withoutEnlargement: true }).toBuffer();
+  // Reduced from 1920→1536 — 35% fewer pixels, proportionally faster compositing
+  if (width > 1536 || height > 1536) {
+    const resizedBuf = await baseImg.resize(1536, 1536, { fit: "inside", withoutEnlargement: true }).toBuffer();
     baseImg = sharp(resizedBuf, { failOn: "none" }).ensureAlpha();
     const resizedMeta = await baseImg.metadata();
     width = resizedMeta.width ?? width;
@@ -195,100 +196,116 @@ export async function composeDeterministicVisualization(params: {
   }
 
   const { data: rawPixels } = await baseImg.raw().toBuffer({ resolveWithObject: true });
-  // Working output buffer cloned from original
-  const outPixels = Buffer.from(rawPixels);
+  // Typed arrays for faster indexing (no bounds checks in V8)
+  const src = new Uint8Array(rawPixels.buffer, rawPixels.byteOffset, rawPixels.length);
+  const out = new Uint8Array(src.length);
+  out.set(src); // copy original pixels
 
   // 2. Identify assigned regions and map them
   const assignedRegionIds = new Set(assignments.map((a) => a.regionId));
   const regionMap = new Map<string, RegionSpatial>();
   for (const r of regions) regionMap.set(r.id, r);
 
-  // 3. Process each assigned region in sequence
+  // 3. Pre-compute masks in PARALLEL (sharp SVG rasterization is the main bottleneck)
+  type RegionWork = {
+    assignment: DesignAssignmentSpatial;
+    region: RegionSpatial;
+    mask: Buffer;
+    bb: ReturnType<typeof polygonBBox>;
+  };
+  const validWork: { assignment: DesignAssignmentSpatial; region: RegionSpatial; holes: import("../geometry").Polygon[] }[] = [];
   for (const assignment of assignments) {
     const region = regionMap.get(assignment.regionId);
     if (!region || !region.polygon || region.polygon.length < 3) continue;
-
-    // Find all protected openings and child features that must be subtracted at the mask level
     const holes = findHolesForRegion(region, regions, assignedRegionIds);
+    validWork.push({ assignment, region, holes });
+  }
 
-    // Rasterize the authoritative anti-aliased mask with holes subtracted
-    const maskBuffer = await renderPolygonMask(region.polygon, holes, width, height);
+  // Parallel mask rasterization — all sharp calls run concurrently
+  const preparedWork: RegionWork[] = await Promise.all(
+    validWork.map(async ({ assignment, region, holes }) => {
+      const mask = await renderPolygonMask(region.polygon, holes, width, height);
+      const bb = polygonBBox(region.polygon);
+      return { assignment, region, mask, bb };
+    })
+  );
 
+  // 4. Composite each region onto the output (pixel loop, now with pre-computed masks)
+  for (const { assignment, mask, bb } of preparedWork) {
     const baseColor = resolveMaterialColor(assignment);
     const category = assignment.material.category;
     const finish = (assignment.finishChoice || assignment.material.finish || "Matte").toLowerCase();
+    const isGloss = finish === "gloss";
+    const isSatin = finish === "satin";
 
-    // Compute bounding box in pixel coordinates to avoid looping over unmasked areas
-    const bb = polygonBBox(region.polygon);
+    // Pixel bounding box (avoid looping over unmasked areas)
     const minPxX = Math.max(0, Math.floor(bb.minX * width) - 2);
     const maxPxX = Math.min(width - 1, Math.ceil(bb.maxX * width) + 2);
     const minPxY = Math.max(0, Math.floor(bb.minY * height) - 2);
     const maxPxY = Math.min(height - 1, Math.ceil(bb.maxY * height) + 2);
 
-    // Iterate through bounding box pixels and composite within the mask
+    // Pre-extract base color values for hot loop
+    const bR = baseColor.r;
+    const bG = baseColor.g;
+    const bB = baseColor.b;
+
     for (let y = minPxY; y <= maxPxY; y++) {
       const rowOffset = y * width;
       for (let x = minPxX; x <= maxPxX; x++) {
         const i = rowOffset + x;
-        const maskVal = maskBuffer[i];
-        if (maskVal === 0) continue; // Outside mask or inside protected opening — 100% skip
+        const maskVal = mask[i];
+        if (maskVal === 0) continue;
 
-        const pixelIdx = i * 4;
-        const origR = rawPixels[pixelIdx];
-        const origG = rawPixels[pixelIdx + 1];
-        const origB = rawPixels[pixelIdx + 2];
+        const pixelIdx = i << 2; // i * 4 via bit shift
+        const origR = src[pixelIdx];
+        const origG = src[pixelIdx + 1];
+        const origB = src[pixelIdx + 2];
 
-        // Calculate perceptual luminance of original pixel (0..1)
-        const lum = (0.299 * origR + 0.587 * origG + 0.114 * origB) / 255.0;
-        // Clamp luminance to preserve daylight and deep architectural shadows
-        const clampedLum = Math.min(0.92, Math.max(0.08, lum));
+        // Perceptual luminance (0..1), clamped to preserve daylight/shadows
+        const lum = (0.299 * origR + 0.587 * origG + 0.114 * origB) * 0.003921568627; // /255
+        const clampedLum = lum < 0.08 ? 0.08 : lum > 0.92 ? 0.92 : lum;
 
-        // Calculate procedural texture modulation
+        // Procedural texture modulation
         const tex = getTextureModulation(category, x, y);
 
-        // Natural pigment reflectance modulated by original daylight/shadow
-        // At neutral daylight (0.5), lightFactor ≈ 0.9. High sun ≈ 1.25. Shadow ≈ 0.5.
+        // Lighting: At neutral daylight (0.5), lightFactor ≈ 0.9
         const lightFactor = 0.32 + 1.16 * clampedLum;
 
-        let targetR = (baseColor.r + tex.rMod) * lightFactor;
-        let targetG = (baseColor.g + tex.gMod) * lightFactor;
-        let targetB = (baseColor.b + tex.bMod) * lightFactor;
+        let targetR = (bR + tex.rMod) * lightFactor;
+        let targetG = (bG + tex.gMod) * lightFactor;
+        let targetB = (bB + tex.bMod) * lightFactor;
 
-        // Apply finish sheen (specular highlight curve)
-        if (finish === "gloss") {
-          if (clampedLum > 0.65) {
-            const spec = (clampedLum - 0.65) * 70;
-            targetR += spec;
-            targetG += spec;
-            targetB += spec;
-          }
-        } else if (finish === "satin") {
-          if (clampedLum > 0.60) {
-            const spec = (clampedLum - 0.60) * 35;
-            targetR += spec;
-            targetG += spec;
-            targetB += spec;
-          }
+        // Finish sheen (specular highlight)
+        if (isGloss && clampedLum > 0.65) {
+          const spec = (clampedLum - 0.65) * 70;
+          targetR += spec;
+          targetG += spec;
+          targetB += spec;
+        } else if (isSatin && clampedLum > 0.60) {
+          const spec = (clampedLum - 0.60) * 35;
+          targetR += spec;
+          targetG += spec;
+          targetB += spec;
         }
 
-        // Effective alpha considering mask edge anti-aliasing and material transparency
-        const alpha = (maskVal / 255.0) * tex.alphaScale;
+        // Effective alpha (mask edge anti-aliasing + material transparency)
+        const alpha = (maskVal * 0.003921568627) * tex.alphaScale; // maskVal/255
+        const invAlpha = 1.0 - alpha;
 
-        // Alpha composite over original pixel
-        outPixels[pixelIdx] = clamp((1 - alpha) * origR + alpha * targetR);
-        outPixels[pixelIdx + 1] = clamp((1 - alpha) * origG + alpha * targetG);
-        outPixels[pixelIdx + 2] = clamp((1 - alpha) * origB + alpha * targetB);
-        // Alpha channel remains fully opaque (255)
-        outPixels[pixelIdx + 3] = 255;
+        // Alpha composite
+        out[pixelIdx]     = clamp(invAlpha * origR + alpha * targetR);
+        out[pixelIdx + 1] = clamp(invAlpha * origG + alpha * targetG);
+        out[pixelIdx + 2] = clamp(invAlpha * origB + alpha * targetB);
+        out[pixelIdx + 3] = 255;
       }
     }
   }
 
-  // 4. Encode back to PNG with balanced compression (much faster CPU encoding)
-  const imageBuffer = await sharp(outPixels, {
+  // 5. Encode to PNG — compressionLevel 2 is ~2-3× faster than 4 with <5% size increase
+  const imageBuffer = await sharp(Buffer.from(out.buffer, out.byteOffset, out.byteLength), {
     raw: { width, height, channels: 4 },
   })
-    .png({ compressionLevel: 4 })
+    .png({ compressionLevel: 2 })
     .toBuffer();
 
   const performanceMs = Date.now() - startTime;

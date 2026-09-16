@@ -1,8 +1,8 @@
-// GET /api/jobs/:id — poll job status (frontend polls every ~1.5s while active)
+// GET /api/jobs/:id — poll job status (frontend polls every ~800ms while active)
 
 import { NextRequest, NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { db } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
 import { parseJsonField } from "@/lib/api-helpers";
 import { Errors, errorResponse } from "@/lib/errors";
 
@@ -10,11 +10,35 @@ import { Errors, errorResponse } from "@/lib/errors";
 // are treated as stalled (e.g. server restart or network drop) and transitioned to FAILED.
 export const JOB_INACTIVITY_THRESHOLD_MS = 3 * 60 * 1000;
 
+// In-memory cache: maps session token → userId for the duration of a job poll session.
+// Avoids repeated DB lookups on every 800ms poll. Expires after 2 minutes.
+const sessionCache = new Map<string, { userId: string; expiry: number }>();
+const SESSION_CACHE_TTL = 2 * 60 * 1000;
+
+async function getUserIdFromSession(): Promise<string | null> {
+  const jar = await cookies();
+  const token = jar.get("reno_session")?.value;
+  if (!token) return null;
+
+  const cached = sessionCache.get(token);
+  if (cached && Date.now() < cached.expiry) return cached.userId;
+
+  const session = await db.session.findUnique({
+    where: { token },
+    select: { user: { select: { id: true } }, expiresAt: true },
+  });
+  if (!session || session.expiresAt < new Date()) return null;
+
+  sessionCache.set(token, { userId: session.user.id, expiry: Date.now() + SESSION_CACHE_TTL });
+  return session.user.id;
+}
+
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const user = await requireUser();
+    const userId = await getUserIdFromSession();
+    if (!userId) throw Errors.unauthorized();
     const { id } = await params;
-    const job = await db.job.findFirst({ where: { id, userId: user.id } });
+    const job = await db.job.findFirst({ where: { id, userId } });
     if (!job) throw Errors.notFound("Job");
 
     let currentJob = job;

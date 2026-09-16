@@ -81,10 +81,11 @@ export async function updateJob(jobId: string, patch: JobPatch) {
 /** Fire-and-forget wrapper: marks job steps as it runs; always reaches a terminal state. */
 export function runJob(jobId: string, task: (ctx: JobContext) => Promise<unknown>) {
   let cachedSteps: JobStep[] | null = null;
+  let isFirstStep = true;
 
   const ctx: JobContext = {
     async begin() {
-      await updateJob(jobId, { status: "PROCESSING", progress: 5 });
+      // No-op: merged into first step() call to save a DB write
     },
     async step(label: string, fn: () => Promise<void>) {
       if (!cachedSteps) {
@@ -98,8 +99,17 @@ export function runJob(jobId: string, task: (ctx: JobContext) => Promise<unknown
       );
       if (idx === -1) next.push({ label, status: "active" });
       cachedSteps = next;
-      await updateJob(jobId, { stepLabel: label, steps: next });
+
+      // Merge begin() into first step to save a DB round-trip
+      if (isFirstStep) {
+        isFirstStep = false;
+        await updateJob(jobId, { status: "PROCESSING", progress: 5, stepLabel: label, steps: next });
+      } else {
+        await updateJob(jobId, { stepLabel: label, steps: next });
+      }
+
       await fn();
+
       const done = next.map((s) => (s.label === label ? { ...s, status: "done" as const } : s));
       cachedSteps = done;
       const progress = Math.round(((done.filter((s) => s.status === "done").length) / Math.max(done.length, 1)) * 100);

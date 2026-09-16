@@ -72,7 +72,7 @@ export function VisualizationStep({
         /* transient poll errors ignored */
       }
     };
-    pollRef.current = setInterval(poll, 1500);
+    pollRef.current = setInterval(poll, 800);
     poll();
     return () => stopPolling();
   }, [jobId]);
@@ -168,10 +168,10 @@ export function VisualizationStep({
             </div>
 
             {/* Progress steps */}
-            <ol className="grid sm:grid-cols-2 lg:grid-cols-5 gap-2">
+            <ol className="grid sm:grid-cols-3 gap-2">
               {isStarting || !job?.steps?.length ? (
                 // Skeleton steps while starting
-                Array.from({ length: 5 }).map((_, i) => (
+                Array.from({ length: 3 }).map((_, i) => (
                   <li key={i} className="flex items-center gap-2 rounded-lg border border-border px-3 py-2.5">
                     <span className="h-3 w-3 rounded-full bg-muted animate-pulse shrink-0" />
                     <span className="h-2.5 w-20 rounded bg-muted animate-pulse" style={{ animationDelay: `${i * 100}ms` }} />

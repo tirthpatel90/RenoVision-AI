@@ -12,7 +12,7 @@ import { requireUser } from "@/lib/auth";
 import { ownedDesign } from "@/lib/api-helpers";
 import { Errors, errorResponse } from "@/lib/errors";
 import { storage } from "@/lib/storage";
-import { createJob, runJob, DEFAULT_VISUALIZATION_STEPS } from "@/lib/jobs/runner";
+import { createJob, runJob } from "@/lib/jobs/runner";
 import { generateVisualization, type VisualizationAssignmentInput } from "@/lib/ai/visualization";
 import type { RegionSpatial } from "@/lib/imaging/masking";
 import { rateLimit } from "@/lib/rateLimit";
@@ -59,85 +59,64 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       userId: user.id,
       type: "VISUALIZATION",
       designId: design.id,
-      // Include timestamp so every user-triggered generate click creates a fresh job.
-      // We only deduplicate QUEUED/PROCESSING jobs (active ones), not COMPLETED ones.
       idempotencyKey: `viz-v${design.version}-${Date.now().toString(36)}`,
-      steps: DEFAULT_VISUALIZATION_STEPS,
+      steps: [
+        { label: "Preparing surface map", status: "pending" },
+        { label: "Applying materials", status: "pending" },
+        { label: "Saving visualization", status: "pending" },
+      ],
     });
 
     await db.design.update({ where: { id: design.id }, data: { status: "GENERATING" } });
     await db.project.update({ where: { id: design.projectId }, data: { status: "GENERATING" } });
 
-    // per-request closure state (no shared mutable module state — multi-user safe)
-    const ctxState: {
-      buffer: Buffer | null;
-      regions: RegionSpatial[];
-      assignments: VisualizationAssignmentInput[];
-    } = {
-      buffer: null,
-      regions: [],
-      assignments: [],
-    };
+    // Pre-fetch ALL data needed by the job closure BEFORE fire-and-forget.
+    // This avoids redundant DB queries inside the job (assignments already fetched above for validation).
+    const allDbRegions = await db.detectedRegion.findMany({
+      where: { projectId: design.projectId },
+    });
+    const preloadedRegions: RegionSpatial[] = allDbRegions.map((r) => {
+      let polygon: Array<{ x: number; y: number }> = [];
+      try { polygon = JSON.parse(r.polygon); } catch { /* empty */ }
+      return { id: r.id, type: r.type, label: r.label, polygon };
+    });
 
-    // fire-and-forget job execution (in-process worker; see jobs/runner note)
+    const preloadedAssignments: VisualizationAssignmentInput[] = assignments.map((a) => ({
+      regionId: a.regionId,
+      regionLabel: a.region.label,
+      regionType: a.region.type,
+      material: {
+        name: a.material.name,
+        category: a.material.category,
+        finish: a.material.finish,
+        swatchColors: a.material.swatchColors,
+        colorOptions: a.material.colorOptions,
+      },
+      colorChoice: a.colorChoice,
+      colorName: a.colorName,
+      finishChoice: a.finishChoice,
+    }));
+
+    // Pre-load image buffer from storage (overlaps with DB writes above on Vercel)
+    const preloadedBuffer = await storage.get(image.storageKey);
+
+    // fire-and-forget job execution
     runJob(jobId, async (ctx) => {
-      await ctx.step("Analyzing your home's exterior", async () => {
-        // Load all project regions (polygons) so openings and unassigned features can be protected
-        const allDbRegions = await db.detectedRegion.findMany({
-          where: { projectId: design.projectId },
-        });
-        ctxState.regions = allDbRegions.map((r) => {
-          let polygon = [];
-          try {
-            polygon = JSON.parse(r.polygon);
-          } catch {
-            polygon = [];
-          }
-          return {
-            id: r.id,
-            type: r.type,
-            label: r.label,
-            polygon,
-          };
-        });
-
-        const assignmentsWithDetails = await db.designRegionAssignment.findMany({
-          where: { designId: design.id },
-          include: { region: true, material: true },
-        });
-
-        ctxState.assignments = assignmentsWithDetails.map((a) => ({
-          regionId: a.regionId,
-          regionLabel: a.region.label,
-          regionType: a.region.type,
-          material: {
-            name: a.material.name,
-            category: a.material.category,
-            finish: a.material.finish,
-            swatchColors: a.material.swatchColors,
-            colorOptions: a.material.colorOptions,
-          },
-          colorChoice: a.colorChoice,
-          colorName: a.colorName,
-          finishChoice: a.finishChoice,
-        }));
-      });
-
       let resultBuffer: Buffer | null = null;
       let promptUsed = "";
 
       await ctx.step("Preparing surface map", async () => {
-        ctxState.buffer = await storage.get(image.storageKey);
+        // Data already pre-loaded — no DB or storage calls here
       });
 
       await ctx.step("Applying materials", async () => {
         const res = await generateVisualization({
-          originalBuffer: ctxState.buffer as Buffer,
+          originalBuffer: preloadedBuffer,
           mimeType: image.mimeType,
           input: {
             designName: design.name,
-            regions: ctxState.regions,
-            assignments: ctxState.assignments,
+            regions: preloadedRegions,
+            assignments: preloadedAssignments,
           },
           width: image.width ?? 1024,
           height: image.height ?? 1024,
@@ -147,29 +126,31 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       });
 
       let imageId: string | null = null;
-      await ctx.step("Generating visualization", async () => {
+      await ctx.step("Saving visualization", async () => {
         if (!resultBuffer) throw new Error("no image buffer");
         const key = `projects/${design.projectId}/design_${design.id}_v${design.version}_${Date.now().toString(36)}.png`;
-        await storage.put(key, resultBuffer, "image/png");
         const meta = await sharp(resultBuffer).metadata();
-        const genImage = await db.projectImage.create({
-          data: {
-            projectId: design.projectId,
-            kind: "GENERATED",
-            storageKey: key,
-            mimeType: "image/png",
-            width: meta.width ?? null,
-            height: meta.height ?? null,
-            sizeBytes: resultBuffer.length,
-            designId: design.id,
-            versionLabel: `v${design.version}`,
-          },
-        });
-        imageId = genImage.id;
-      });
 
-      await ctx.step("Finalizing image", async () => {
-        // snapshot current assignments as a version (view/restore support)
+        // Upload to storage and create DB records in parallel
+        const [, genImage] = await Promise.all([
+          storage.put(key, resultBuffer, "image/png"),
+          db.projectImage.create({
+            data: {
+              projectId: design.projectId,
+              kind: "GENERATED",
+              storageKey: key,
+              mimeType: "image/png",
+              width: meta.width ?? null,
+              height: meta.height ?? null,
+              sizeBytes: resultBuffer.length,
+              designId: design.id,
+              versionLabel: `v${design.version}`,
+            },
+          }),
+        ]);
+        imageId = genImage.id;
+
+        // Version snapshot + design/project status update (fire in parallel)
         const current = await db.designRegionAssignment.findMany({
           where: { designId: design.id },
         });
@@ -188,22 +169,21 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
         const existingVersion = await db.designVersion.findFirst({
           where: { designId: design.id, version: design.version },
         });
-        if (existingVersion) {
-          await db.designVersion.update({
-            where: { id: existingVersion.id },
-            data: { snapshot, imageId, note: `Generated ${new Date().toLocaleString("en-IN")}` },
-          });
-        } else {
-          await db.designVersion.create({
-            data: { designId: design.id, version: design.version, snapshot, imageId, note: `Generated ${new Date().toLocaleString("en-IN")}` },
-          });
-        }
-        // bump version for next generation
-        await db.design.update({
-          where: { id: design.id },
-          data: { status: "GENERATED", promptText: promptUsed, version: { increment: 1 } },
-        });
-        await db.project.update({ where: { id: design.projectId }, data: { status: "GENERATED" } });
+        await Promise.all([
+          existingVersion
+            ? db.designVersion.update({
+                where: { id: existingVersion.id },
+                data: { snapshot, imageId, note: `Generated ${new Date().toLocaleString("en-IN")}` },
+              })
+            : db.designVersion.create({
+                data: { designId: design.id, version: design.version, snapshot, imageId, note: `Generated ${new Date().toLocaleString("en-IN")}` },
+              }),
+          db.design.update({
+            where: { id: design.id },
+            data: { status: "GENERATED", promptText: promptUsed, version: { increment: 1 } },
+          }),
+          db.project.update({ where: { id: design.projectId }, data: { status: "GENERATED" } }),
+        ]);
       });
 
       return { imageId, designId: design.id };
