@@ -18,27 +18,14 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     const { id } = await params;
     const report = await ownedReport(user, id);
 
-    // Generate a signed URL (works for both Supabase and local dev fallback).
-    const signedUrl = await storage.getSignedUrl(report.storageKey, 3600);
+    // Fetch the PDF bytes directly from storage (works seamlessly for both Supabase and local).
+    // Serving directly from same-origin guarantees zero CORS / cross-origin redirect blockage.
+    const buf = await storage.get(report.storageKey);
 
-    // Local dev: getSignedUrl returns an internal path — serve bytes directly.
-    if (signedUrl.startsWith("/")) {
-      const buf = await storage.get(report.storageKey);
-      return new NextResponse(new Uint8Array(buf), {
-        headers: {
-          "Content-Type": "application/pdf",
-          "Content-Length": String(buf.length),
-          "Content-Disposition": `attachment; filename="${encodeURIComponent(report.fileName)}"`,
-          "Cache-Control": "private, no-store",
-        },
-      });
-    }
-
-    // Production: redirect browser to Supabase-hosted signed URL.
-    // The filename hint is embedded via Content-Disposition in the redirect response.
-    return NextResponse.redirect(signedUrl, {
-      status: 302,
+    return new NextResponse(new Uint8Array(buf), {
       headers: {
+        "Content-Type": "application/pdf",
+        "Content-Length": String(buf.length),
         "Content-Disposition": `attachment; filename="${encodeURIComponent(report.fileName)}"`,
         "Cache-Control": "private, no-store",
       },

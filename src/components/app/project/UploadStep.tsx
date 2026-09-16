@@ -9,7 +9,13 @@ import type { ProjectDetailDTO } from "@/lib/client/types";
 import { Button } from "@/components/ui/button";
 import { UploadCloud, ImageIcon, CheckCircle2, AlertTriangle, Loader2, ArrowRight, RotateCcw } from "lucide-react";
 
-const MAX_BYTES = 12 * 1024 * 1024;
+const MAX_BYTES = 20 * 1024 * 1024; // 20 MB (matches server)
+
+// All formats Sharp can decode (covers portrait/landscape/any aspect ratio too)
+const ACCEPTED_TYPES = new Set([
+  "image/jpeg", "image/jpg", "image/png", "image/webp",
+  "image/heic", "image/heif", "image/avif", "image/tiff", "image/bmp",
+]);
 
 export function UploadStep({
   project,
@@ -32,12 +38,13 @@ export function UploadStep({
     setError(null);
 
     // client-side pre-checks (server validates authoritatively)
-    if (!["image/jpeg", "image/jpg", "image/png"].includes(file.type)) {
-      setError("That file type isn't supported. Please upload a JPG or PNG photo.");
+    // Accept any image/* type — server sniffs real format from magic bytes
+    if (file.type && !file.type.startsWith("image/") && !ACCEPTED_TYPES.has(file.type)) {
+      setError("That file doesn't look like a photo. Please upload a JPG, PNG, HEIC, WebP or similar image.");
       return;
     }
     if (file.size > MAX_BYTES) {
-      setError(`That photo is ${Math.round(file.size / 1024 / 1024)} MB — please keep it under 12 MB.`);
+      setError(`That photo is ${Math.round(file.size / 1024 / 1024)} MB — please keep it under 20 MB.`);
       return;
     }
 
@@ -60,7 +67,7 @@ export function UploadStep({
       <div className="text-center">
         <h2 className="font-display text-2xl sm:text-3xl font-semibold">Upload your house photo</h2>
         <p className="mt-2 text-muted-foreground">
-          A clear, front-facing photo works best. JPG or PNG, up to 12 MB.
+          A clear, front-facing photo works best. JPG, PNG, HEIC, WebP and more — portrait or landscape, up to 20 MB.
         </p>
       </div>
 
@@ -109,11 +116,11 @@ export function UploadStep({
                 <UploadCloud className="h-7 w-7" aria-hidden />
               </span>
               <p className="mt-4 font-medium">Drag &amp; drop your house photo here</p>
-              <p className="mt-1 text-sm text-muted-foreground">or click to browse — JPG / PNG, up to 12 MB</p>
+              <p className="mt-1 text-sm text-muted-foreground">or click to browse — JPG, PNG, HEIC, WebP… up to 20 MB</p>
               <input
                 ref={inputRef}
                 type="file"
-                accept="image/jpeg,image/png"
+                accept="image/*,.heic,.heif"
                 className="sr-only"
                 aria-hidden
                 tabIndex={-1}
@@ -172,7 +179,7 @@ export function UploadStep({
       <input
         ref={inputRef}
         type="file"
-        accept="image/jpeg,image/png"
+        accept="image/*,.heic,.heif"
         className="sr-only"
         onChange={(e) => {
           const file = e.target.files?.[0];

@@ -10,7 +10,8 @@ export default function Home() {
       new QueryClient({
         defaultOptions: {
           queries: {
-            staleTime: 30_000,
+            staleTime: 2 * 60 * 1000,  // 2 min — stable data won't refetch on every focus
+            gcTime: 10 * 60 * 1000,    // 10 min — cache survives tab switches
             retry: 1,
             refetchOnWindowFocus: false,
           },

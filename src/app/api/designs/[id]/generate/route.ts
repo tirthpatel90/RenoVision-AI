@@ -59,7 +59,9 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       userId: user.id,
       type: "VISUALIZATION",
       designId: design.id,
-      idempotencyKey: `viz-v${design.version}`,
+      // Include timestamp so every user-triggered generate click creates a fresh job.
+      // We only deduplicate QUEUED/PROCESSING jobs (active ones), not COMPLETED ones.
+      idempotencyKey: `viz-v${design.version}-${Date.now().toString(36)}`,
       steps: DEFAULT_VISUALIZATION_STEPS,
     });
 

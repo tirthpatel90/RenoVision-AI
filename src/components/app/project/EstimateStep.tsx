@@ -579,6 +579,7 @@ function ReportPanel({ project, designId, refetch }: { project: ProjectDetailDTO
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState(false);
 
   const generateReport = async () => {
     setGenerating(true);
@@ -591,6 +592,67 @@ function ReportPanel({ project, designId, refetch }: { project: ProjectDetailDTO
       setError(err instanceof ApiError ? err.message : "Couldn't generate the report. Please try again.");
     } finally {
       setGenerating(false);
+    }
+  };
+
+  /** Download PDF: show progress, save locally to disk, and open in a new tab. */
+  const downloadReport = async (url: string, fileName?: string) => {
+    setDownloading(true);
+    setError(null);
+
+    // Pre-open preview tab synchronously on click to avoid popup blocker
+    let previewTab: Window | null = null;
+    try {
+      previewTab = window.open("", "_blank");
+      if (previewTab) {
+        previewTab.document.write(
+          `<!DOCTYPE html><html><head><title>Opening Report...</title><style>body{margin:0;font-family:system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;background:#090d16;color:#94a3b8;}</style></head><body><div style="text-align:center;"><p style="font-size:16px;color:#f8fafc;margin-bottom:6px;font-weight:600;">Preparing your renovation report...</p><p style="font-size:13px;">The PDF will open shortly and download to your device.</p></div></body></html>`
+        );
+      }
+    } catch {
+      // ignore popup blocker if restricted
+    }
+
+    try {
+      const res = await fetch(url, { credentials: "same-origin" });
+      if (!res.ok) {
+        let message = `Download failed (HTTP ${res.status})`;
+        try {
+          const json = await res.json();
+          if (json?.error?.message) message = json.error.message;
+        } catch {
+          // ignore non-json
+        }
+        throw new Error(message);
+      }
+
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+
+      // 1. Display PDF in the new tab
+      if (previewTab && !previewTab.closed) {
+        previewTab.location.href = blobUrl;
+      } else {
+        window.open(blobUrl, "_blank");
+      }
+
+      // 2. Automatically trigger direct local disk download
+      const link = document.createElement("a");
+      link.href = blobUrl;
+      link.download = fileName || "renovation-report.pdf";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      // Revoke blob URL after 1 minute
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+    } catch (err) {
+      if (previewTab && !previewTab.closed) {
+        previewTab.close();
+      }
+      setError(err instanceof Error ? err.message : "Download failed. Please try again.");
+    } finally {
+      setDownloading(false);
     }
   };
 
@@ -621,22 +683,34 @@ function ReportPanel({ project, designId, refetch }: { project: ProjectDetailDTO
             ) : null}
 
             <div className="mt-5 flex flex-wrap gap-2.5">
-              <Button onClick={generateReport} disabled={generating}>
+              <Button onClick={generateReport} disabled={generating || downloading}>
                 {generating ? <Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden /> : <FileText className="h-4 w-4 mr-2" aria-hidden />}
                 {existingReport ? "Regenerate report" : "Generate report"}
               </Button>
               {existingReport && !generating ? (
-                <Button variant="outline" asChild>
-                  <a href={`/api/reports/${existingReport}`} download aria-label="Download PDF report">
-                    <Download className="h-4 w-4 mr-2" aria-hidden /> Download latest PDF
-                  </a>
+                <Button
+                  variant="outline"
+                  disabled={downloading}
+                  onClick={() => downloadReport(`/api/reports/${existingReport}`, `renovation-report-${designId}.pdf`)}
+                >
+                  {downloading ? (
+                    <><Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden /> Preparing download…</>
+                  ) : (
+                    <><Download className="h-4 w-4 mr-2" aria-hidden /> Download latest PDF</>
+                  )}
                 </Button>
               ) : null}
-              {downloadUrl ? (
-                <Button variant="secondary" asChild>
-                  <a href={downloadUrl} download aria-label="Download the newly generated report">
-                    <Download className="h-4 w-4 mr-2" aria-hidden /> Download new report
-                  </a>
+              {downloadUrl && !generating ? (
+                <Button
+                  variant="secondary"
+                  disabled={downloading}
+                  onClick={() => downloadReport(downloadUrl, `renovation-report-new-${designId}.pdf`)}
+                >
+                  {downloading ? (
+                    <><Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden /> Preparing download…</>
+                  ) : (
+                    <><Download className="h-4 w-4 mr-2" aria-hidden /> Download new report</>
+                  )}
                 </Button>
               ) : null}
             </div>

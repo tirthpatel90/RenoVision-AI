@@ -72,11 +72,18 @@ export async function getAuthUser(): Promise<AuthUser | null> {
   if (!token) return null;
   const session = await db.session.findUnique({
     where: { token },
-    include: { user: true },
+    select: {
+      id: true,
+      expiresAt: true,
+      user: {
+        select: { id: true, email: true, name: true, isDemo: true },
+      },
+    },
   });
   if (!session) return null;
   if (session.expiresAt < new Date()) {
-    await db.session.delete({ where: { id: session.id } }).catch(() => undefined);
+    // Fire-and-forget: don't block the response waiting for the delete
+    db.session.delete({ where: { id: session.id } }).catch(() => undefined);
     return null;
   }
   return { id: session.user.id, email: session.user.email, name: session.user.name, isDemo: session.user.isDemo };

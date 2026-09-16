@@ -18,17 +18,37 @@ const log = createLogger("images");
 
 const MAX_BYTES = 20 * 1024 * 1024; // 20 MB
 const MAX_DIM = 8000;
-const MIN_LONG_SIDE = 600; // at least 600px on the longer side
-const MIN_SHORT_SIDE = 400; // at least 400px on the shorter side
-const ALLOWED = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
+const MIN_LONG_SIDE = 600;
+const MIN_SHORT_SIDE = 400;
+const ALLOWED = new Set([
+  "image/jpeg", "image/jpg", "image/png", "image/webp",
+  "image/heic", "image/heif", "image/avif", "image/tiff", "image/bmp",
+]);
 
 function sniffMime(buf: Buffer): string | null {
-  if (buf.length < 12) return null;
+  if (buf.length < 16) return null;
+  // JPEG
   if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "image/jpeg";
+  // PNG
   if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return "image/png";
   // WebP: RIFF????WEBP
   if (buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46 &&
       buf[8] === 0x57 && buf[9] === 0x45 && buf[10] === 0x42 && buf[11] === 0x50) return "image/webp";
+  // HEIC/HEIF/AVIF: ISO Base Media (ftyp box at offset 4-7)
+  const ftyp = buf.slice(4, 8).toString("ascii");
+  if (ftyp === "ftyp") {
+    const brand = buf.slice(8, 12).toString("ascii").toLowerCase();
+    if (["heic", "heix", "hevc", "hevx"].some(b => brand.startsWith(b))) return "image/heic";
+    if (["mif1", "msf1"].some(b => brand.startsWith(b))) return "image/heif";
+    if (brand.startsWith("avif") || brand.startsWith("avis")) return "image/avif";
+    // Generic ISOBMF that Sharp might still handle
+    return "image/heif";
+  }
+  // BMP
+  if (buf[0] === 0x42 && buf[1] === 0x4d) return "image/bmp";
+  // TIFF (little-endian and big-endian)
+  if ((buf[0] === 0x49 && buf[1] === 0x49 && buf[2] === 0x2a) ||
+      (buf[0] === 0x4d && buf[1] === 0x4d && buf[3] === 0x2a)) return "image/tiff";
   return null;
 }
 
@@ -52,15 +72,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const declared = (file.type || "").toLowerCase();
     const buf = Buffer.from(await file.arrayBuffer());
 
-    // 1. magic bytes
+    // 1. magic bytes — allows HEIC/HEIF/AVIF/WebP/BMP/TIFF in addition to JPEG/PNG
     const sniffed = sniffMime(buf);
-    if (!sniffed) {
-      throw Errors.badRequest("That file type isn't supported. Please upload a JPG or PNG photo.");
+    // If magic byte detection fails, try trusting the declared MIME for known safe types
+    const effectiveMime = sniffed ?? (ALLOWED.has(declared) ? declared : null);
+    if (!effectiveMime) {
+      throw Errors.badRequest("That file type isn't supported. Please upload a JPG, PNG, HEIC, WebP or similar image.");
     }
-    if (!ALLOWED.has(declared) && declared !== "") {
-      throw Errors.badRequest("That file type isn't supported. Please upload a JPG or PNG photo.");
+    if (!ALLOWED.has(declared) && declared !== "" && !declared.startsWith("image/")) {
+      throw Errors.badRequest("That file type isn't supported. Please upload an image file.");
     }
-    const mimeType = sniffed; // authoritative
+    const mimeType = effectiveMime;
 
     // 2. sharp decode (catches corrupted/truncated files)
     let meta;
@@ -81,15 +103,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       throw Errors.badRequest(`That photo is extremely large (${meta.width}×${meta.height}px). Please upload one under ${MAX_DIM}px on either side.`);
     }
 
-    // 3. optimize: aspect-ratio-preserving preview (max 2048px on long side, jpeg q85)
+    // 3. optimize: convert ANY format to JPEG (HEIC/AVIF/WebP/BMP/TIFF all handled by Sharp)
+    //    aspect-ratio-preserving preview (max 2048px on long side, jpeg q85)
     //    Always preserve the original aspect ratio regardless of landscape/portrait/square.
-    const ext = mimeType === "image/png" ? "png" : "jpg";
     const previewBuf = await sharp(buf)
       .rotate() // auto-rotate from EXIF
       .resize(2048, 2048, { fit: "inside", withoutEnlargement: true })
       .jpeg({ quality: 85 })
       .toBuffer();
     const previewMeta = await sharp(previewBuf).metadata();
+
+    // Always store original as-is; preview always as JPEG for browser compatibility
+    const ext = (mimeType === "image/png") ? "png" : mimeType === "image/heic" || mimeType === "image/heif" || mimeType === "image/avif" ? "heic" : "jpg";
 
     const key = `projects/${project.id}/original_${Date.now().toString(36)}.${ext === "png" ? "png" : "jpg"}`;
     await storage.put(key, buf, mimeType);

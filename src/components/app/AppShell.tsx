@@ -2,6 +2,8 @@
 
 // AppShell — SPA router (hash-based) + auth bootstrap.
 // Views: landing → auth → dashboard → project workspace.
+// Strategy: render LandingPage immediately (optimistic), then swap once
+// the session resolves — no blocking spinner on cold load.
 
 import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,7 +14,6 @@ import { LandingPage } from "./LandingPage";
 import { AuthScreen } from "./AuthScreen";
 import { Dashboard } from "./Dashboard";
 import { ProjectWorkspace } from "./project/ProjectWorkspace";
-import { Loader2 } from "lucide-react";
 
 export function AppShell() {
   const { route, user, userLoaded, setUser, setUserLoaded, syncFromHash } = useAppStore();
@@ -22,8 +23,8 @@ export function AppShell() {
     syncFromHash();
   }, [syncFromHash]);
 
-  // bootstrap session
-  const { isLoading } = useQuery({
+  // bootstrap session — intentionally NOT awaited for render
+  useQuery({
     queryKey: ["session"],
     queryFn: async () => {
       const res = await api.get<{ user: AuthUserDTO | null }>("/api/auth/me");
@@ -35,17 +36,16 @@ export function AppShell() {
     retry: false,
   });
 
-  // route guards
+  // route guards — only kick in once session is definitely known
   useEffect(() => {
-    if (!userLoaded) return;
-    if (user && (route.name === "landing" || route.name === "auth")) {
-      // signed-in users skip the marketing page
-      if (route.name === "landing" || (route.name === "auth" && !window.location.hash.includes("?redirect"))) {
-        // keep landing accessible for signed-in users (they may want demo logout)
-      }
-    }
+    if (!userLoaded) return; // never redirect before we know the user state
     if (!user && (route.name === "dashboard" || route.name === "project")) {
+      // Unauthenticated user trying to reach a protected page — send to auth
       window.location.hash = "/auth";
+    }
+    // Authenticated user on auth page — send to dashboard
+    if (user && route.name === "auth") {
+      window.location.hash = "/dashboard";
     }
   }, [user, userLoaded, route]);
 
@@ -53,17 +53,19 @@ export function AppShell() {
     await api.post("/api/auth/logout");
     setUser(null);
     queryClient.clear();
+    // Reset hash to landing so stale #/dashboard in browser history can't cause auto-redirect
     window.location.hash = "/";
     useAppStore.getState().syncFromHash();
   };
 
-  if (!userLoaded || isLoading) {
+  // If the user is trying to reach a protected page and we don't know the session
+  // yet, show nothing (flash avoidance). For all other routes, render immediately.
+  const needsAuth = route.name === "dashboard" || route.name === "project";
+  if (needsAuth && !userLoaded) {
+    // Tiny skeleton — not a full blocking screen
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background" role="status" aria-label="Loading application">
-        <div className="flex flex-col items-center gap-3 text-muted-foreground">
-          <Loader2 className="h-7 w-7 animate-spin text-primary" aria-hidden />
-          <p className="text-sm">Preparing your renovation studio…</p>
-        </div>
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="h-2 w-48 rounded-full bg-muted animate-pulse" />
       </div>
     );
   }

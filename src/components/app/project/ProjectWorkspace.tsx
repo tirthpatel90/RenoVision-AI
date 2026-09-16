@@ -6,10 +6,10 @@
 // and invalidate the query (single source of truth = backend).
 
 import { useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAppStore } from "@/lib/client/store";
 import { api } from "@/lib/client/api";
-import type { ProjectDetailDTO } from "@/lib/client/types";
+import type { ProjectDetailDTO, MaterialDTO } from "@/lib/client/types";
 import { WIZARD_STEPS } from "@/lib/client/format";
 import { Button } from "@/components/ui/button";
 import { Home, LogOut, Loader2, ChevronLeft, Check } from "lucide-react";
@@ -31,10 +31,21 @@ export function ProjectWorkspace({
   onLogout: () => void;
 }) {
   const { navigate } = useAppStore();
+  const queryClient = useQueryClient();
+
+  // Pre-warm the materials catalog in background so Design Studio opens instantly
+  useEffect(() => {
+    queryClient.prefetchQuery({
+      queryKey: ["materials"],
+      queryFn: () => api.get<{ materials: MaterialDTO[] }>("/api/materials"),
+      staleTime: 5 * 60 * 1000,
+    });
+  }, [queryClient]);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["project", projectId],
     queryFn: () => api.get<ProjectDetailDTO>(`/api/projects/${projectId}`),
+    staleTime: 30_000, // 30s — project changes only after explicit user actions (which call refetch())
     retry: 1,
   });
 

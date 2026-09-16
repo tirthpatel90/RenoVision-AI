@@ -4,7 +4,7 @@
 // catalog, color selection, material info, multiple design concepts (A/B/C),
 // autosave, duplicate/delete/preferred, and cost impact preview.
 
-import { useMemo, useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/lib/client/api";
 import type { AssignmentDTO, DesignDTO, MaterialDTO, ProjectDetailDTO } from "@/lib/client/types";
@@ -90,7 +90,10 @@ export function DesignStudioStep({
     setSaveState("saved");
   }
 
-  // autosave (debounced 800ms after change)
+  // autosave (debounced 400ms after change)
+  // NOTE: we do NOT refetch or reset loadedFor on autosave — that would race against
+  // in-progress user picks and cause materials to de-select themselves.
+  // We only reload assignments when switching designs (loadedFor check above).
   const scheduleSave = (next: Record<string, LocalAssignment>) => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     setSaveState("unsaved");
@@ -99,13 +102,14 @@ export function DesignStudioStep({
       try {
         await api.put(`/api/designs/${activeDesign!.id}/assignments`, { assignments: Object.values(next) });
         setSaveState("saved");
-        await refetch();
-        setLoadedFor(null);
+        // Silently sync project state but do NOT reset loadedFor — that would blow away
+        // any in-flight user selections by re-reading stale DB data mid-interaction.
+        refetch();
       } catch (err) {
         setSaveState("unsaved");
         setError(err instanceof ApiError ? err.message : "Couldn't save — we'll retry on your next change.");
       }
-    }, 800);
+    }, 400);
   };
 
   const setAssignment = (regionId: string, patch: Partial<LocalAssignment>) => {
@@ -138,19 +142,22 @@ export function DesignStudioStep({
     try {
       await api.put(`/api/designs/${activeDesign.id}/assignments`, { assignments: Object.values(assignments) });
       setSaveState("saved");
-      await refetch();
-      setLoadedFor(null);
+      refetch();
     } catch (err) {
       setSaveState("unsaved");
       setError(err instanceof ApiError ? err.message : "Couldn't save. Please try again.");
     }
   };
 
-  // materials catalog
-  const { data: materialsData } = useQuery({
+  // materials catalog — fetched once per session and cached for 5 min.
+  // placeholderData: keepPreviousData ensures previous cached materials render
+  // immediately if the cache is warm (no blank flash on navigation back to design).
+  const { data: materialsData, isLoading: materialsLoading } = useQuery({
     queryKey: ["materials"],
     queryFn: () => api.get<{ materials: MaterialDTO[] }>("/api/materials"),
     staleTime: 5 * 60 * 1000,
+    gcTime: 30 * 60 * 1000,
+    placeholderData: (prev) => prev,
   });
   const materials = materialsData?.materials ?? [];
 
@@ -472,6 +479,7 @@ export function DesignStudioStep({
                 key={selectedRegion.id}
                 region={selectedRegion}
                 materials={materials}
+                materialsLoading={materialsLoading}
                 assignment={currentAssignment}
                 material={currentMaterial}
                 onSelect={(materialId) =>
@@ -581,6 +589,7 @@ export function DesignStudioStep({
 function MaterialPanel({
   region,
   materials,
+  materialsLoading,
   assignment,
   material,
   onSelect,
@@ -589,6 +598,7 @@ function MaterialPanel({
 }: {
   region: { id: string; type: string; label: string };
   materials: MaterialDTO[];
+  materialsLoading?: boolean;
   assignment?: LocalAssignment;
   material?: MaterialDTO;
   onSelect: (materialId: string) => void;
@@ -753,7 +763,15 @@ function MaterialPanel({
           <h4 className="text-sm font-semibold flex items-center gap-1.5">
             <Palette className="h-4 w-4 text-primary" /> Choose Material Category
           </h4>
-          <span className="text-xs text-muted-foreground">{categoryMaterials.length} options</span>
+          <span className="text-xs text-muted-foreground">
+            {materialsLoading && categoryMaterials.length === 0 ? (
+              <span className="inline-flex items-center gap-1.5 text-primary">
+                <Loader2 className="h-3 w-3 animate-spin" /> Loading…
+              </span>
+            ) : (
+              `${categoryMaterials.length} options`
+            )}
+          </span>
         </div>
 
         {/* Category tabs */}
@@ -791,7 +809,32 @@ function MaterialPanel({
 
         {/* Material items list */}
         <div className="p-3">
-          <ul className="space-y-2.5 max-h-[380px] overflow-y-auto scrollbar-thin pr-1">
+          <ul className="space-y-2 max-h-[420px] overflow-y-auto scrollbar-thin pr-1">
+            {materialsLoading && categoryMaterials.length === 0 ? (
+              <li className="space-y-3 py-1">
+                {[1, 2, 3].map((n) => (
+                  <div key={n} className="rounded-xl border border-border/80 overflow-hidden bg-card animate-pulse">
+                    <div className="h-16 w-full bg-muted/60" />
+                    <div className="p-3 space-y-2">
+                      <div className="flex justify-between items-center">
+                        <div className="h-3.5 bg-muted rounded w-2/5" />
+                        <div className="h-6 bg-muted/80 rounded w-14" />
+                      </div>
+                      <div className="h-2.5 bg-muted/60 rounded w-3/5" />
+                      <div className="flex justify-between items-center pt-1">
+                        <div className="h-3 bg-muted rounded w-16" />
+                        <div className="flex gap-1">
+                          {[1, 2, 3].map((i) => (
+                            <div key={i} className="h-4 w-4 rounded-full bg-muted" />
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </li>
+            ) : null}
+
             {categoryMaterials.map((m) => {
               const isAssigned = assignment?.materialId === m.id;
               const isSuitable = m.suitableSurfaces.includes(region.type);
@@ -799,51 +842,63 @@ function MaterialPanel({
               return (
                 <li key={m.id}>
                   <div
-                    className={`rounded-lg border p-3 transition-all ${
+                    className={`rounded-xl border overflow-hidden transition-all cursor-pointer group ${
                       isAssigned
-                        ? "border-primary bg-primary/[0.06] shadow-sm ring-1 ring-primary/40"
-                        : "border-border hover:border-border/80 hover:bg-muted/40"
+                        ? "border-primary shadow-sm ring-1 ring-primary/40"
+                        : "border-border hover:border-primary/40 hover:shadow-sm"
                     }`}
+                    onClick={() => onSelect(m.id)}
                   >
-                    <div className="flex items-start gap-3">
-                      {/* Swatch Preview */}
-                      <div className="flex flex-col gap-0.5 shrink-0 h-10 w-9 rounded-md overflow-hidden border border-border/80 shadow-2xs">
-                        {m.swatchColors.slice(0, 3).map((hex, idx) => (
-                          <div key={idx} className="flex-1 w-full" style={{ background: hex }} />
-                        ))}
-                      </div>
+                    {/* Material Visual Preview Banner */}
+                    <MaterialPreviewBanner
+                      swatchColors={m.swatchColors}
+                      category={m.category}
+                      finish={m.finish}
+                      isAssigned={isAssigned}
+                    />
 
-                      {/* Info */}
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <p className="text-xs font-semibold text-foreground truncate">{m.name}</p>
-                          {isSuitable ? (
-                            <Badge variant="outline" className="text-[10px] px-1.5 py-0 bg-emerald-500/10 text-emerald-700 border-emerald-500/20">
-                              Recommended
-                            </Badge>
-                          ) : null}
+                    {/* Info row */}
+                    <div className={`px-3 py-2.5 ${
+                      isAssigned ? "bg-primary/[0.04]" : "bg-card group-hover:bg-muted/30"
+                    }`}>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p className="text-xs font-semibold text-foreground truncate">{m.name}</p>
+                            {isSuitable ? (
+                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 bg-emerald-500/10 text-emerald-700 border-emerald-500/20 shrink-0">
+                                Recommended
+                              </Badge>
+                            ) : null}
+                          </div>
+                          <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-1">{m.finish} · {m.description}</p>
                         </div>
-                        <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-1">{m.finish} · {m.description}</p>
-                        <div className="mt-1.5 flex items-center justify-between">
-                          <span className="text-xs font-semibold text-foreground">
-                            {formatINR(m.materialRate)}
-                            <span className="text-[11px] font-normal text-muted-foreground">/{m.unit}</span>
-                          </span>
-
-                          <Button
-                            size="sm"
-                            variant={isAssigned ? "default" : "outline"}
-                            className="h-7 text-xs px-2.5 rounded-md"
-                            onClick={() => onSelect(m.id)}
-                          >
-                            {isAssigned ? (
-                              <>
-                                <Check className="h-3 w-3 mr-1" /> Applied
-                              </>
-                            ) : (
-                              "Apply"
-                            )}
-                          </Button>
+                        <Button
+                          size="sm"
+                          variant={isAssigned ? "default" : "outline"}
+                          className="h-7 text-xs px-2.5 rounded-md shrink-0"
+                          onClick={(e) => { e.stopPropagation(); onSelect(m.id); }}
+                        >
+                          {isAssigned ? (
+                            <><Check className="h-3 w-3 mr-1" /> Applied</>
+                          ) : "Apply"}
+                        </Button>
+                      </div>
+                      <div className="mt-1.5 flex items-center justify-between">
+                        <span className="text-xs font-semibold text-foreground">
+                          {formatINR(m.materialRate)}
+                          <span className="text-[11px] font-normal text-muted-foreground">/{m.unit}</span>
+                        </span>
+                        {/* Color swatches row */}
+                        <div className="flex gap-1">
+                          {m.swatchColors.slice(0, 6).map((hex, idx) => (
+                            <span
+                              key={idx}
+                              className="h-4 w-4 rounded-full border border-border/60 shadow-xs"
+                              style={{ background: hex }}
+                              title={hex}
+                            />
+                          ))}
                         </div>
                       </div>
                     </div>
@@ -852,7 +907,7 @@ function MaterialPanel({
               );
             })}
 
-            {categoryMaterials.length === 0 ? (
+            {!materialsLoading && categoryMaterials.length === 0 ? (
               <li className="py-8 text-center text-xs text-muted-foreground">
                 No materials currently found in this category.
               </li>
@@ -860,6 +915,115 @@ function MaterialPanel({
           </ul>
         </div>
       </div>
+    </div>
+  );
+}
+
+// ============ Material visual preview banner ============
+// Generates a rich CSS-only texture/pattern preview for each material category.
+function MaterialPreviewBanner({
+  swatchColors,
+  category,
+  finish,
+  isAssigned,
+}: {
+  swatchColors: string[];
+  category: string;
+  finish: string;
+  isAssigned: boolean;
+}) {
+  const primary = swatchColors[0] ?? "#D6C4A8";
+  const secondary = swatchColors[1] ?? swatchColors[0] ?? "#BCA98E";
+  const tertiary = swatchColors[2] ?? swatchColors[0] ?? "#A89070";
+
+  const cat = category.toUpperCase();
+
+  const gradientStyle = (): React.CSSProperties => {
+    switch (cat) {
+      case "STONE_CLADDING":
+        // Stacked stone rows
+        return {
+          background: `repeating-linear-gradient(
+            180deg,
+            ${primary} 0px, ${primary} 18px,
+            ${tertiary}55 18px, ${tertiary}55 20px,
+            ${secondary} 20px, ${secondary} 38px,
+            ${tertiary}55 38px, ${tertiary}55 40px
+          )`,
+        };
+      case "TILES":
+        // Grid tiles
+        return {
+          backgroundImage: `
+            linear-gradient(${primary}ff 0 100%),
+            repeating-linear-gradient(90deg, ${tertiary}60 0px, ${tertiary}60 2px, transparent 2px, transparent 36px),
+            repeating-linear-gradient(180deg, ${tertiary}60 0px, ${tertiary}60 2px, transparent 2px, transparent 36px)
+          `,
+          backgroundBlendMode: "normal, overlay, overlay",
+        };
+      case "TEXTURE":
+        // Soft stipple noise approximation
+        return {
+          background: `radial-gradient(ellipse at 20% 30%, ${secondary}80 0%, transparent 55%),
+            radial-gradient(ellipse at 75% 60%, ${tertiary}80 0%, transparent 50%),
+            radial-gradient(ellipse at 50% 50%, ${primary} 0%, ${secondary} 100%)`,
+        };
+      case "GLASS_RAILING":
+        return {
+          background: `linear-gradient(135deg, ${primary}50 0%, ${secondary}90 40%, ${primary}40 70%, ${tertiary}70 100%)`,
+          backdropFilter: "blur(2px)",
+        };
+      case "METAL_RAILING":
+        // Vertical balusters
+        return {
+          background: `repeating-linear-gradient(
+            90deg,
+            ${primary} 0px, ${primary} 6px,
+            transparent 6px, transparent 20px
+          )`,
+          backgroundColor: tertiary + "30",
+        };
+      case "PANELS":
+        // Horizontal panels with shadow gap
+        return {
+          background: `repeating-linear-gradient(
+            180deg,
+            ${primary} 0px, ${primary} 28px,
+            ${tertiary}80 28px, ${tertiary}80 30px
+          )`,
+        };
+      default: // PAINT
+        // Smooth gradient with slight sheen
+        return {
+          background: finish.toLowerCase() === "gloss"
+            ? `linear-gradient(135deg, ${secondary} 0%, ${primary} 40%, #ffffff50 55%, ${primary} 70%, ${tertiary} 100%)`
+            : `linear-gradient(160deg, ${secondary} 0%, ${primary} 55%, ${tertiary} 100%)`,
+        };
+    }
+  };
+
+  return (
+    <div
+      className={`relative h-16 w-full transition-all ${
+        isAssigned ? "opacity-100" : "opacity-90 group-hover:opacity-100"
+      }`}
+      style={gradientStyle()}
+      aria-hidden
+    >
+      {/* Finish sheen overlay */}
+      {finish.toLowerCase() === "gloss" ? (
+        <div className="absolute inset-0 bg-gradient-to-br from-white/30 via-transparent to-transparent" />
+      ) : finish.toLowerCase() === "satin" ? (
+        <div className="absolute inset-0 bg-gradient-to-br from-white/15 via-transparent to-transparent" />
+      ) : null}
+      {/* Applied checkmark overlay */}
+      {isAssigned ? (
+        <div className="absolute inset-0 flex items-center justify-center bg-primary/20">
+          <div className="bg-primary rounded-full p-1.5 shadow-md">
+            <Check className="h-4 w-4 text-white" />
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

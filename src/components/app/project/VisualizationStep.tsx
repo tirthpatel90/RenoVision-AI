@@ -33,6 +33,7 @@ export function VisualizationStep({
   const design = project.designs.find((d) => d.id === activeDesignId) ?? project.designs[0] ?? null;
   const [jobId, setJobId] = useState<string | null>(null);
   const [job, setJob] = useState<JobDTO | null>(null);
+  const [isStarting, setIsStarting] = useState(false); // true between click and first poll response
   const [error, setError] = useState<string | null>(null);
   const [compareMode, setCompareMode] = useState<"slider" | "side">("side");
   const [compareWith, setCompareWith] = useState<string>("original");
@@ -55,10 +56,13 @@ export function VisualizationStep({
       try {
         const res = await api.get<{ job: JobDTO }>(`/api/jobs/${jobId}`);
         setJob(res.job);
+        setIsStarting(false); // first poll arrived — clear the "starting" spinner
         if (res.job.status === "COMPLETED") {
           stopPolling();
+          // MUST await: ensures project.generatedImages is fresh before we clear busy state,
+          // otherwise the old cached image renders for a moment (the "same image" bug).
           await refetch();
-          setCompareMode("side"); // show side-by-side view first
+          setCompareMode("side");
           setError(null);
         } else if (res.job.status === "FAILED") {
           stopPolling();
@@ -76,13 +80,16 @@ export function VisualizationStep({
   const generate = async () => {
     if (!design) return;
     setError(null);
+    setIsStarting(true); // show loading UI immediately
+    setJob(null);
+    setJobId(null);
     try {
       const res = await api.post<{ jobId: string }>(`/api/designs/${design.id}/generate`);
       setJobId(res.jobId);
-      setJob(null);
-      setCompareMode("side"); // show side-by-side view first
-      await refetch();
+      // Don't await refetch here — it blocks the loading UI from showing.
+      // The polling useEffect will trigger a refetch when the job completes.
     } catch (err) {
+      setIsStarting(false);
       setError(err instanceof ApiError ? err.message : "Couldn't start generation. Please try again.");
     }
   };
@@ -97,7 +104,8 @@ export function VisualizationStep({
     );
   }
 
-  const busy = job != null && (job.status === "QUEUED" || job.status === "PROCESSING");
+  // busy = starting (API call in flight) OR job is actively running
+  const busy = isStarting || (job != null && (job.status === "QUEUED" || job.status === "PROCESSING"));
   const generated = project.generatedImages.find((g) => g.designId === design.id);
   const compareImage =
     compareWith === "original"
@@ -139,38 +147,77 @@ export function VisualizationStep({
       <div className="mt-5 rounded-xl border border-border bg-card p-5">
         {busy ? (
           <div aria-live="polite" role="status">
-            <div className="flex items-center gap-3">
-              <Loader2 className="h-5 w-5 animate-spin text-primary" aria-hidden />
+            {/* Header row */}
+            <div className="flex items-center gap-3 mb-4">
+              <div className="relative">
+                <div className="h-10 w-10 rounded-full border-2 border-primary/20 flex items-center justify-center">
+                  <Loader2 className="h-5 w-5 animate-spin text-primary" aria-hidden />
+                </div>
+                <span className="absolute -top-0.5 -right-0.5 h-3 w-3 rounded-full bg-primary animate-pulse" />
+              </div>
               <div>
-                <p className="font-medium">{job?.stepLabel ?? "Queued…"} </p>
+                <p className="font-semibold text-foreground">
+                  {isStarting ? "Starting generation…" : (job?.stepLabel ?? "Queued…")}
+                </p>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Generating a structure-preserved visualization — usually 15–45 seconds. You can keep this page open.
+                  {isStarting
+                    ? "Sending your design to the AI engine — this will take a moment."
+                    : "Generating a structure-preserved visualization — usually 15–45 seconds. You can keep this page open."}
                 </p>
               </div>
             </div>
-            <ol className="mt-4 grid sm:grid-cols-2 lg:grid-cols-5 gap-2">
-              {(job?.steps ?? []).map((s, i) => (
-                <li
-                  key={s.label}
-                  className={`flex items-center gap-2 rounded-lg border px-3 py-2.5 text-xs ${
-                    s.status === "done"
-                      ? "border-primary/30 bg-primary/5 text-primary"
-                      : s.status === "active"
-                        ? "border-primary bg-primary/10 text-foreground"
-                        : "border-border text-muted-foreground"
-                  }`}
-                >
-                  {s.status === "done" ? (
-                    <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                  ) : s.status === "active" ? (
-                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden />
-                  ) : (
-                    <Circle className="h-3 w-3 shrink-0 opacity-30" aria-hidden />
-                  )}
-                  {s.label}
-                </li>
-              ))}
+
+            {/* Progress steps */}
+            <ol className="grid sm:grid-cols-2 lg:grid-cols-5 gap-2">
+              {isStarting || !job?.steps?.length ? (
+                // Skeleton steps while starting
+                Array.from({ length: 5 }).map((_, i) => (
+                  <li key={i} className="flex items-center gap-2 rounded-lg border border-border px-3 py-2.5">
+                    <span className="h-3 w-3 rounded-full bg-muted animate-pulse shrink-0" />
+                    <span className="h-2.5 w-20 rounded bg-muted animate-pulse" style={{ animationDelay: `${i * 100}ms` }} />
+                  </li>
+                ))
+              ) : (
+                (job?.steps ?? []).map((s) => (
+                  <li
+                    key={s.label}
+                    className={`flex items-center gap-2 rounded-lg border px-3 py-2.5 text-xs transition-all ${
+                      s.status === "done"
+                        ? "border-primary/30 bg-primary/5 text-primary"
+                        : s.status === "active"
+                          ? "border-primary bg-primary/10 text-foreground shadow-sm"
+                          : "border-border text-muted-foreground"
+                    }`}
+                  >
+                    {s.status === "done" ? (
+                      <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                    ) : s.status === "active" ? (
+                      <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden />
+                    ) : (
+                      <Circle className="h-3 w-3 shrink-0 opacity-30" aria-hidden />
+                    )}
+                    {s.label}
+                  </li>
+                ))
+              )}
             </ol>
+
+            {/* Pulsing image placeholder */}
+            <div className="mt-4 rounded-xl border border-dashed border-primary/30 bg-primary/[0.03] overflow-hidden" style={{ aspectRatio: "16/9" }}>
+              <div className="h-full w-full flex flex-col items-center justify-center gap-3">
+                <div className="relative">
+                  <Sparkles className="h-8 w-8 text-primary/40 animate-pulse" />
+                </div>
+                <div className="text-center space-y-1.5">
+                  <p className="text-sm font-medium text-muted-foreground">AI is compositing your design…</p>
+                  <div className="flex gap-1.5 justify-center">
+                    {[0, 150, 300].map((delay) => (
+                      <span key={delay} className="h-1.5 w-1.5 rounded-full bg-primary/50 animate-bounce" style={{ animationDelay: `${delay}ms` }} />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3">
