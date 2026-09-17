@@ -67,11 +67,12 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       ],
     });
 
-    await db.design.update({ where: { id: design.id }, data: { status: "GENERATING" } });
-    await db.project.update({ where: { id: design.projectId }, data: { status: "GENERATING" } });
+    await Promise.all([
+      db.design.update({ where: { id: design.id }, data: { status: "GENERATING" } }),
+      db.project.update({ where: { id: design.projectId }, data: { status: "GENERATING" } }),
+    ]);
 
-    // Pre-fetch ALL data needed by the job closure BEFORE fire-and-forget.
-    // This avoids redundant DB queries inside the job (assignments already fetched above for validation).
+    // Pre-fetch region and assignment data needed by the job closure.
     const allDbRegions = await db.detectedRegion.findMany({
       where: { projectId: design.projectId },
     });
@@ -97,21 +98,34 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
       finishChoice: a.finishChoice,
     }));
 
-    // Pre-load image buffer from storage (overlaps with DB writes above on Vercel)
-    const preloadedBuffer = await storage.get(image.storageKey);
+    // Pre-compute snapshot from assignments already loaded in memory (zero extra DB calls)
+    const snapshot = JSON.stringify(
+      assignments.map((a) => ({
+        regionId: a.regionId,
+        materialId: a.materialId,
+        colorChoice: a.colorChoice,
+        colorName: a.colorName,
+        finishChoice: a.finishChoice,
+        customMaterialRate: a.customMaterialRate,
+        customLaborRate: a.customLaborRate,
+        customWastagePercent: a.customWastagePercent,
+      }))
+    );
 
     // Execute job: registered with after() so Vercel serverless keeps container alive
     const jobPromise = runJob(jobId, async (ctx) => {
       let resultBuffer: Buffer | null = null;
       let promptUsed = "";
+      let originalBuffer: Buffer | null = null;
 
       await ctx.step("Preparing surface map", async () => {
-        // Data already pre-loaded — no DB or storage calls here
+        originalBuffer = await storage.get(image.storageKey);
       });
 
       await ctx.step("Applying materials", async () => {
+        if (!originalBuffer) throw new Error("Original image buffer could not be loaded from storage.");
         const res = await generateVisualization({
-          originalBuffer: preloadedBuffer,
+          originalBuffer,
           mimeType: image.mimeType,
           input: {
             designName: design.name,
@@ -131,8 +145,11 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
         const key = `projects/${design.projectId}/design_${design.id}_v${design.version}_${Date.now().toString(36)}.png`;
         const meta = await sharp(resultBuffer).metadata();
 
-        // Upload to storage and create DB records in parallel
-        const [, genImage] = await Promise.all([
+        // Upload to storage, query existing version, and create generated image in parallel
+        const [existingVersion, , genImage] = await Promise.all([
+          db.designVersion.findFirst({
+            where: { designId: design.id, version: design.version },
+          }),
           storage.put(key, resultBuffer, "image/png"),
           db.projectImage.create({
             data: {
@@ -150,33 +167,15 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
         ]);
         imageId = genImage.id;
 
-        // Version snapshot + design/project status update (fire in parallel)
-        const current = await db.designRegionAssignment.findMany({
-          where: { designId: design.id },
-        });
-        const snapshot = JSON.stringify(
-          current.map((a) => ({
-            regionId: a.regionId,
-            materialId: a.materialId,
-            colorChoice: a.colorChoice,
-            colorName: a.colorName,
-            finishChoice: a.finishChoice,
-            customMaterialRate: a.customMaterialRate,
-            customLaborRate: a.customLaborRate,
-            customWastagePercent: a.customWastagePercent,
-          }))
-        );
-        const existingVersion = await db.designVersion.findFirst({
-          where: { designId: design.id, version: design.version },
-        });
+        const note = `Generated ${new Date().toLocaleString("en-IN")}`;
         await Promise.all([
           existingVersion
             ? db.designVersion.update({
                 where: { id: existingVersion.id },
-                data: { snapshot, imageId, note: `Generated ${new Date().toLocaleString("en-IN")}` },
+                data: { snapshot, imageId, note },
               })
             : db.designVersion.create({
-                data: { designId: design.id, version: design.version, snapshot, imageId, note: `Generated ${new Date().toLocaleString("en-IN")}` },
+                data: { designId: design.id, version: design.version, snapshot, imageId, note },
               }),
           db.design.update({
             where: { id: design.id },

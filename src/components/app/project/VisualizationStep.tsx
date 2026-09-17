@@ -25,7 +25,7 @@ export function VisualizationStep({
 }: {
   project: ProjectDetailDTO;
   onStep: (step: string) => void;
-  refetch: () => void;
+  refetch: () => Promise<unknown> | void;
 }) {
   const [activeDesignId, setActiveDesignId] = useState<string>(
     project.designs.find((d) => d.isPreferred)?.id ?? project.designs[0]?.id ?? ""
@@ -34,6 +34,8 @@ export function VisualizationStep({
   const [jobId, setJobId] = useState<string | null>(null);
   const [job, setJob] = useState<JobDTO | null>(null);
   const [isStarting, setIsStarting] = useState(false); // true between click and first poll response
+  const [isGenerating, setIsGenerating] = useState(false); // true from click until the newly generated image is decoded & ready
+  const [isPreloadingImage, setIsPreloadingImage] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [compareMode, setCompareMode] = useState<"slider" | "side">("side");
   const [compareWith, setCompareWith] = useState<string>("original");
@@ -53,47 +55,105 @@ export function VisualizationStep({
   useEffect(() => {
     if (!jobId) return;
     const startTime = Date.now();
+    let isMounted = true;
+
     const poll = async () => {
       try {
         const res = await api.get<{ job: JobDTO }>(`/api/jobs/${jobId}`);
-        setJob(res.job);
-        setIsStarting(false); // first poll arrived — clear the "starting" spinner
+        if (!isMounted) return;
+
         if (res.job.status === "COMPLETED") {
           stopPolling();
-          // MUST await: ensures project.generatedImages is fresh before we clear busy state,
-          // otherwise the old cached image renders for a moment (the "same image" bug).
-          await refetch();
-          setCompareMode("side");
-          setError(null);
+          setIsStarting(false);
+          setIsPreloadingImage(true);
+          // Show all steps completed so UI shows 100% done
+          const completedJob = {
+            ...res.job,
+            steps: (res.job.steps ?? []).map((s) => ({ ...s, status: "done" })),
+          };
+          setJob(completedJob);
+
+          // 1. Refetch project to get fresh generatedImages & design state
+          const refetchRes = (await refetch()) as { data?: ProjectDetailDTO } | undefined;
+
+          // 2. Identify the new image URL
+          const updatedDesign = refetchRes?.data?.designs?.find((d) => d.id === design?.id);
+          const newImgUrl =
+            updatedDesign?.generatedImage?.url ??
+            refetchRes?.data?.generatedImages?.filter((g) => g.designId === design?.id).pop()?.url ??
+            (res.job.result && typeof res.job.result === "object" && "imageId" in res.job.result
+              ? `/api/files/${(res.job.result as { imageId: string }).imageId}`
+              : null);
+
+          // 3. Preload the new image into browser cache so it displays instantly when loading UI closes
+          if (newImgUrl && typeof window !== "undefined") {
+            await Promise.race([
+              new Promise<void>((resolve) => {
+                const img = new window.Image();
+                img.src = newImgUrl;
+                if (img.complete) resolve();
+                else {
+                  img.onload = () => resolve();
+                  img.onerror = () => resolve();
+                }
+              }),
+              new Promise<void>((resolve) => setTimeout(resolve, 4000)),
+            ]);
+          }
+
+          if (isMounted) {
+            setIsPreloadingImage(false);
+            setIsGenerating(false);
+            setCompareMode("side");
+            setError(null);
+          }
         } else if (res.job.status === "FAILED") {
           stopPolling();
+          setIsStarting(false);
+          setIsPreloadingImage(false);
+          setIsGenerating(false);
+          setJob(res.job);
           setError(res.job.error ?? "Generation failed. Your design is safe — please retry.");
-        } else if (Date.now() - startTime > 60_000) {
-          stopPolling();
-          setError("Generation took longer than expected. Your design choices are safe — please retry.");
+        } else {
+          // QUEUED or PROCESSING
+          setJob(res.job);
+          setIsStarting(false);
+          if (Date.now() - startTime > 90_000) {
+            stopPolling();
+            setIsStarting(false);
+            setIsPreloadingImage(false);
+            setIsGenerating(false);
+            setError("Generation took longer than expected. Your design choices are safe — please retry.");
+          }
         }
       } catch {
         /* transient poll errors ignored */
       }
     };
-    pollRef.current = setInterval(poll, 600);
+
+    pollRef.current = setInterval(poll, 500);
     poll();
-    return () => stopPolling();
-  }, [jobId]);
+    return () => {
+      isMounted = false;
+      stopPolling();
+    };
+  }, [jobId, design?.id, refetch]);
 
   const generate = async () => {
     if (!design) return;
     setError(null);
-    setIsStarting(true); // show loading UI immediately
+    setIsGenerating(true);
+    setIsStarting(true);
+    setIsPreloadingImage(false);
     setJob(null);
     setJobId(null);
     try {
       const res = await api.post<{ jobId: string }>(`/api/designs/${design.id}/generate`);
       setJobId(res.jobId);
-      // Don't await refetch here — it blocks the loading UI from showing.
-      // The polling useEffect will trigger a refetch when the job completes.
     } catch (err) {
+      setIsGenerating(false);
       setIsStarting(false);
+      setIsPreloadingImage(false);
       setError(err instanceof ApiError ? err.message : "Couldn't start generation. Please try again.");
     }
   };
@@ -108,9 +168,9 @@ export function VisualizationStep({
     );
   }
 
-  // busy = starting (API call in flight) OR job is actively running
-  const busy = isStarting || (job != null && (job.status === "QUEUED" || job.status === "PROCESSING"));
-  const generated = project.generatedImages.find((g) => g.designId === design.id);
+  // busy = starting (API call in flight) OR actively generating OR job in progress
+  const busy = isGenerating || isStarting || (job != null && (job.status === "QUEUED" || job.status === "PROCESSING"));
+  const generated = design.generatedImage ?? project.generatedImages.filter((g) => g.designId === design.id).pop() ?? null;
   const compareImage =
     compareWith === "original"
       ? { src: original?.url ?? "", label: "Original" }
@@ -129,7 +189,17 @@ export function VisualizationStep({
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Select value={design.id} onValueChange={(v) => { setActiveDesignId(v); setJobId(null); setJob(null); }}>
+          <Select
+            value={design.id}
+            onValueChange={(v) => {
+              setActiveDesignId(v);
+              setJobId(null);
+              setJob(null);
+              setIsGenerating(false);
+              setIsStarting(false);
+              setIsPreloadingImage(false);
+            }}
+          >
             <SelectTrigger className="w-[220px]" aria-label="Active design"><SelectValue /></SelectTrigger>
             <SelectContent>
               {project.designs.map((d) => (
@@ -161,12 +231,18 @@ export function VisualizationStep({
               </div>
               <div>
                 <p className="font-semibold text-foreground">
-                  {isStarting ? "Starting generation…" : (job?.stepLabel ?? "Queued…")}
+                  {isStarting
+                    ? "Starting generation…"
+                    : isPreloadingImage
+                      ? "Visualization ready — displaying image…"
+                      : (job?.stepLabel ?? "Queued…")}
                 </p>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   {isStarting
-                    ? "Sending your design to the AI engine — this will take a moment."
-                    : "Generating a structure-preserved visualization — usually 15–45 seconds. You can keep this page open."}
+                    ? "Sending your design to the engine — this will take a moment."
+                    : isPreloadingImage
+                      ? "Rendering your renovated home with structure, windows, and roofline preserved."
+                      : "Generating a structure-preserved visualization — usually 15–30 seconds. You can keep this page open."}
                 </p>
               </div>
             </div>
@@ -213,7 +289,9 @@ export function VisualizationStep({
                   <Sparkles className="h-8 w-8 text-primary/40 animate-pulse" />
                 </div>
                 <div className="text-center space-y-1.5">
-                  <p className="text-sm font-medium text-muted-foreground">AI is compositing your design…</p>
+                  <p className="text-sm font-medium text-muted-foreground">
+                    {isPreloadingImage ? "Rendering high-resolution visualization…" : "AI is compositing your design…"}
+                  </p>
                   <div className="flex gap-1.5 justify-center">
                     {[0, 150, 300].map((delay) => (
                       <span key={delay} className="h-1.5 w-1.5 rounded-full bg-primary/50 animate-bounce" style={{ animationDelay: `${delay}ms` }} />
