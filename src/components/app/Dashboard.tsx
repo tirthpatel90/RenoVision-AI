@@ -9,6 +9,7 @@ import { useAppStore } from "@/lib/client/store";
 import { api } from "@/lib/client/api";
 import type { ProjectSummaryDTO } from "@/lib/client/types";
 import { formatINR, formatINRShort, timeAgo, PROJECT_STATUS_LABELS, statusToStep } from "@/lib/client/format";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -69,6 +70,7 @@ export function Dashboard({ onLogout }: { onLogout: () => void }) {
           </a>
           <div className="flex items-center gap-3">
             <span className="hidden sm:block text-sm text-muted-foreground">{user?.email}</span>
+            <ThemeToggle />
             <Button variant="ghost" size="sm" onClick={onLogout} aria-label="Sign out">
               <LogOut className="h-4 w-4 mr-1.5" aria-hidden /> Sign out
             </Button>
