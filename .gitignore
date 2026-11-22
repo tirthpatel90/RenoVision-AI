@@ -10,34 +10,37 @@ node_modules
 !.yarn/releases
 !.yarn/versions
 
+# Antigravity internal directories
+.agents/
+.zscripts/
+
 # testing
 /coverage
 
-# next.js
+# Next.js
 /.next/
 /out/
 
-# production
+# production build output
 /build
 
-# misc
+# miscellaneous
 .DS_Store
 *.pem
 
-# debug
+# debug logs
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# environment files (optional)
 .env*
 
-# vercel
+# Vercel configuration
 .vercel
 
-
-# typescript
+# TypeScript artefacts
 *.tsbuildinfo
 next-env.d.ts
 local-*
@@ -49,7 +52,31 @@ dev.out.log
 test
 prompt
 
+# server logs
 server.log
-# Skills directory
+
+# Skills and storage directories
 /skills/
 /storage/
+
+# Graphify analysis outputs
+graphify-out/
+
+# Agent/tool scratch and uploads (ignored but keep placeholders)
+tool-results/
+upload/*
+!upload/.gitkeep
+download/*
+!download/README.md
+
+# SQLite / Local DB files
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# OS / editor temporary files
+.idea/
+.vscode/
+*.swp
+*.swo
