@@ -13,6 +13,7 @@ import type { ProjectDetailDTO, MaterialDTO } from "@/lib/client/types";
 import { WIZARD_STEPS } from "@/lib/client/format";
 import { Button } from "@/components/ui/button";
 import { Home, LogOut, Loader2, ChevronLeft, Check } from "lucide-react";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { UploadStep } from "./UploadStep";
 import { AnalysisStep } from "./AnalysisStep";
 import { RegionEditorStep } from "./RegionEditorStep";
@@ -103,10 +104,13 @@ export function ProjectWorkspace({
                 </h1>
               </div>
             </div>
-            <Button variant="ghost" size="sm" onClick={onLogout} aria-label="Sign out">
-              <LogOut className="h-4 w-4" aria-hidden />
-              <span className="hidden sm:inline ml-1.5">Sign out</span>
-            </Button>
+            <div className="flex items-center gap-2">
+              <ThemeToggle />
+              <Button variant="ghost" size="sm" onClick={onLogout} aria-label="Sign out">
+                <LogOut className="h-4 w-4" aria-hidden />
+                <span className="hidden sm:inline ml-1.5">Sign out</span>
+              </Button>
+            </div>
           </div>
           {/* stepper */}
           <nav className="flex items-center gap-1 overflow-x-auto scrollbar-thin pb-2 -mx-1 px-1" aria-label="Workflow steps">
