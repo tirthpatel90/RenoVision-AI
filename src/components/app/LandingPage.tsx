@@ -1,97 +1,198 @@
 "use client";
 
-// Landing page — communicates the product in seconds:
-// hero → live before/after proof → how it works → capabilities → why → limitations → CTA → footer.
+// LandingPage — PropTech startup architectural studio landing page.
+// Uses Vanta (waves + fog), Lenis smooth scroll, GSAP ScrollTrigger choreography,
+// and Anime.js vector blueprint drawing + live tabular counters across Light and Dark themes.
 
-import { useState } from "react";
-import { motion, useScroll, useSpring, type Variants } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useAppStore } from "@/lib/client/store";
 import { api } from "@/lib/client/api";
-import { BeforeAfterSlider } from "./BeforeAfterSlider";
+import { WIZARD_STEPS, CATEGORY_ORDER } from "@/lib/client/format";
+import { useSmoothScroll } from "@/components/SmoothScrollProvider";
+import { VantaBackdrop } from "@/components/VantaBackdrop";
+import { AmbientElevationBg } from "@/components/AmbientElevationBg";
+import { ScrollFacadeRevealSection } from "@/components/ScrollFacadeRevealSection";
+import { AnimeCounter } from "@/components/AnimeCounter";
+import { KineticMaterialRibbon } from "@/components/KineticMaterialRibbon";
+import { SpotlightBentoCard } from "@/components/SpotlightBentoCard";
+import { HeroInteractiveStage } from "@/components/HeroInteractiveStage";
+import { ArchitecturalBlueprintSvg } from "@/components/ArchitecturalBlueprintSvg";
 import { InteractiveFacadeShowcase } from "./InteractiveFacadeShowcase";
 import { ArchitecturalScrollytelling } from "./ArchitecturalScrollytelling";
 import { ArchitecturalRoiCalculator } from "./ArchitecturalRoiCalculator";
 import { ArchitecturalFAQ } from "./ArchitecturalFAQ";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   Home,
-  Upload,
-  ScanSearch,
-  Palette,
-  Sparkles,
-  Ruler,
-  Calculator,
-  FileText,
-  ShieldCheck,
-  Clock,
-  Wallet,
   ArrowRight,
   Loader2,
-  Eye,
-  Layers,
-  Star,
-  MapPin,
+  ShieldCheck,
+  Clock,
+  Ruler,
+  FileText,
   Lock,
-  TrendingUp,
-  Users,
-  Zap,
+  MapPin,
+  Layers,
+  Check,
+  X,
 } from "lucide-react";
 
-const CAPABILITIES = [
-  {
-    icon: Eye,
-    title: "Realistic visualization, not fantasy",
-    text: "The AI redesign preserves your building's geometry, windows and roofline — you see YOUR house renovated, not a stock photo.",
-  },
-  {
-    icon: Layers,
-    title: "Material planning that adds up",
-    text: "Every region can have its own material with per-category quantities: litres of paint, boxes of tiles, running feet of railing.",
-  },
-  {
-    icon: Wallet,
-    title: "Transparent cost engine",
-    text: "No black-box pricing. Quantity × rate for materials, area × rate for labor, explicit wastage, and a low–high range. Edit any rate and totals update instantly.",
-  },
-];
-
-const STATS = [
-  { icon: Users, value: "2,400+", label: "Home plans created" },
-  { icon: TrendingUp, value: "₹12Cr+", label: "Renovation value planned" },
-  { icon: Zap, value: "~15 min", label: "Full plan generation" },
-  { icon: Star, value: "4.9 / 5", label: "Average rating" },
-];
-
-const FOOTER_LINKS = {
-  Product: ["How it works", "Capabilities", "Why RenoVision", "FAQ"],
-  Resources: ["Demo project", "Material catalog", "Cost guide", "Limitations"],
-  Legal: ["Privacy policy", "Terms of use", "Data retention"],
-};
-
-// Shared animation variants
-const fadeUp: Variants = {
-  hidden: { opacity: 0, y: 24 },
-  visible: (i: number = 0) => ({
-    opacity: 1,
-    y: 0,
-    transition: { duration: 0.6, ease: "easeOut", delay: i * 0.08 },
-  }),
-};
+gsap.registerPlugin(ScrollTrigger);
 
 export function LandingPage() {
   const { navigate, setUser } = useAppStore();
+  const { scrollTo } = useSmoothScroll();
   const [demoLoading, setDemoLoading] = useState(false);
   const [demoError, setDemoError] = useState<string | null>(null);
+  const [lockMode, setLockMode] = useState<"locked" | "generic">("locked");
 
-  // Smooth scroll progress indicator
-  const { scrollYProgress } = useScroll();
-  const scaleX = useSpring(scrollYProgress, {
-    stiffness: 100,
-    damping: 30,
-    restDelta: 0.001,
-  });
+  const pageRef = useRef<HTMLDivElement>(null);
+  const progressBarRef = useRef<HTMLDivElement>(null);
+  const heroCopyRef = useRef<HTMLDivElement>(null);
+  const stageRevealRef = useRef<HTMLDivElement>(null);
+  const showcaseWrapRef = useRef<HTMLDivElement>(null);
+  const roiWrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const root = pageRef.current;
+    if (!root) return;
+
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const ctx = gsap.context(() => {
+      if (progressBarRef.current) {
+        gsap.fromTo(
+          progressBarRef.current,
+          { scaleX: 0 },
+          {
+            scaleX: 1,
+            ease: "none",
+            scrollTrigger: {
+              trigger: root,
+              start: "top top",
+              end: "bottom bottom",
+              scrub: 0.2,
+            },
+          }
+        );
+      }
+
+      if (prefersReduced) return;
+
+      // Single crisp Hero arrival choreography
+      const tl = gsap.timeline({ defaults: { ease: "power3.out", duration: 0.7 } });
+      tl.from(".startup-hero-el", {
+        y: 22,
+        opacity: 0,
+        stagger: 0.085,
+        clearProps: "transform,opacity",
+      }).from(
+        ".startup-hero-stage",
+        {
+          y: 34,
+          opacity: 0,
+          duration: 0.85,
+          clearProps: "transform,opacity",
+        },
+        "-=0.45"
+      );
+
+      // Scroll-scrubbed Hero parallax separation & stage scale expansion
+      if (heroCopyRef.current) {
+        gsap.to(heroCopyRef.current, {
+          y: -38,
+          opacity: 0.3,
+          ease: "none",
+          scrollTrigger: {
+            trigger: heroCopyRef.current,
+            start: "top 15%",
+            end: "bottom 15%",
+            scrub: 0.35,
+          },
+        });
+      }
+
+      if (stageRevealRef.current) {
+        gsap.fromTo(
+          stageRevealRef.current,
+          { scale: 0.96, y: 16 },
+          {
+            scale: 1,
+            y: 0,
+            ease: "none",
+            scrollTrigger: {
+              trigger: stageRevealRef.current,
+              start: "top 92%",
+              end: "top 25%",
+              scrub: 0.4,
+            },
+          }
+        );
+      }
+
+      // Asymmetric Bento Grid clip-path uncurling reveal
+      gsap.fromTo(
+        ".bento-tile",
+        { y: 28, opacity: 0, clipPath: "inset(10% 0% 0% 0% round 16px)" },
+        {
+          y: 0,
+          opacity: 1,
+          clipPath: "inset(0% 0% 0% 0% round 16px)",
+          duration: 0.7,
+          stagger: 0.09,
+          ease: "power3.out",
+          clearProps: "transform,opacity,clipPath",
+          scrollTrigger: {
+            trigger: ".bento-grid",
+            start: "top 82%",
+            once: true,
+          },
+        }
+      );
+
+      // Subtle scrubbed depth parallax inside Playground workbench
+      if (showcaseWrapRef.current) {
+        gsap.fromTo(
+          showcaseWrapRef.current,
+          { y: 24 },
+          {
+            y: -12,
+            ease: "none",
+            scrollTrigger: {
+              trigger: showcaseWrapRef.current,
+              start: "top bottom",
+              end: "bottom top",
+              scrub: 0.5,
+            },
+          }
+        );
+      }
+
+      if (roiWrapRef.current) {
+        gsap.fromTo(
+          roiWrapRef.current,
+          { y: 36 },
+          {
+            y: -10,
+            ease: "none",
+            scrollTrigger: {
+              trigger: roiWrapRef.current,
+              start: "top bottom",
+              end: "bottom top",
+              scrub: 0.5,
+            },
+          }
+        );
+      }
+    }, root);
+
+    return () => ctx.revert();
+  }, []);
 
   const exploreDemo = async () => {
     setDemoLoading(true);
@@ -107,103 +208,112 @@ export function LandingPage() {
     }
   };
 
+  const handleAnchor = (e: React.MouseEvent<HTMLAnchorElement>, selector: string) => {
+    e.preventDefault();
+    scrollTo(selector, -84);
+  };
+
   return (
-    <div className="min-h-screen flex flex-col bg-background">
-      {/* ============ HEADER ============ */}
-      <header className="sticky top-0 z-40 border-b border-border/70 bg-background/85 backdrop-blur-md">
-        {/* Scroll Progress Beam */}
-        <motion.div
-          className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-primary via-amber-500 to-primary origin-left z-50"
-          style={{ scaleX }}
-        />
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 h-16 flex items-center justify-between">
-          <a href="#/" className="flex items-center gap-2.5" aria-label="RenoVision AI home">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <Home className="h-4.5 w-4.5" aria-hidden />
-            </span>
-            <span className="font-display text-lg font-semibold tracking-tight">RenoVision<span className="text-primary"> AI</span></span>
-          </a>
-          <nav className="hidden md:flex items-center gap-6 text-sm text-muted-foreground" aria-label="Page sections">
-            <a href="#how" className="hover:text-foreground transition-colors">How it works</a>
-            <a href="#capabilities" className="hover:text-foreground transition-colors">Capabilities</a>
-            <a href="#why" className="hover:text-foreground transition-colors">Why RenoVision</a>
-            <a href="#faq" className="hover:text-foreground transition-colors">FAQ</a>
-            <a href="#limits" className="hover:text-foreground transition-colors">Limitations</a>
-          </nav>
-          <div className="flex items-center gap-2">
-            <ThemeToggle />
-            <Button variant="ghost" size="sm" onClick={() => navigate({ name: "auth", mode: "login" })}>
-              Sign in
-            </Button>
-            <Button size="sm" onClick={() => navigate({ name: "auth", mode: "register" })}>
-              Start Your Renovation
-            </Button>
-          </div>
-        </div>
-      </header>
+    <div ref={pageRef} className="min-h-screen flex flex-col bg-background relative">
+      {/* Continuous subtle drifting background atmosphere & elevation depth gauge */}
+      <AmbientElevationBg />
 
-      <main className="flex-1">
-        {/* ============ HERO ============ */}
-        <section className="hero-grain border-b border-border/60 relative overflow-hidden">
-          <div className="atmospheric-glow" aria-hidden />
-
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 pt-16 pb-14 md:pt-24 md:pb-20 grid lg:grid-cols-2 gap-10 lg:gap-14 items-center relative z-10">
-            {/* LEFT: staggered entrance */}
-            <motion.div
-              initial="hidden"
-              animate="visible"
-              variants={{
-                hidden: {},
-                visible: { transition: { staggerChildren: 0.11, delayChildren: 0.05 } },
+      {/* ============ FLOATING STARTUP GLASS DOCK NAV ============ */}
+      <div className="sticky top-0 z-40 pt-3 px-3 sm:px-6 pointer-events-none">
+        <header className="pointer-events-auto relative mx-auto max-w-6xl rounded-2xl border border-border/80 bg-background/85 dark:bg-[#111216]/85 backdrop-blur-xl shadow-lg overflow-hidden">
+          <div className="px-4 sm:px-5 h-14 flex items-center justify-between gap-4">
+            <a
+              href="#/"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollTo(0);
               }}
+              className="flex items-center gap-2.5 shrink-0"
+              aria-label="RenoVision AI home"
             >
-              {/* Badge */}
-              <motion.div
-                variants={{
-                  hidden: { opacity: 0, y: -16 },
-                  visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: "easeOut" } },
-                }}
-                className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 dark:bg-primary/15 dark:border-primary/40 px-3.5 py-1 text-xs font-medium text-primary mb-5 shadow-sm backdrop-blur-sm"
-              >
-                <span className="flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span className="font-mono tracking-tight font-semibold">Next-Gen Exterior Architecture &amp; Cost Engine</span>
-              </motion.div>
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                <Home className="h-4 w-4" aria-hidden />
+              </span>
+              <span className="font-display text-base sm:text-lg font-semibold tracking-tight">
+                RenoVision<span className="text-primary"> AI</span>
+              </span>
+            </a>
 
-              {/* H1 */}
-              <motion.h1
-                variants={{
-                  hidden: { opacity: 0, y: 28 },
-                  visible: { opacity: 1, y: 0, transition: { duration: 0.65, ease: [0.22, 1, 0.36, 1] } },
-                }}
-                className="font-display text-4xl sm:text-5xl md:text-[3.5rem] leading-[1.08] font-semibold tracking-tight text-foreground"
-              >
-                See Your Home&rsquo;s Future{" "}
-                <span className="text-primary italic font-normal">Before</span> You Renovate.
-              </motion.h1>
+            <nav className="hidden md:flex items-center gap-6 text-sm text-muted-foreground" aria-label="Primary">
+              <a href="#reveal" onClick={(e) => handleAnchor(e, "#reveal")} className="hover:text-foreground transition-colors">
+                Transform
+              </a>
+              <a href="#bento" onClick={(e) => handleAnchor(e, "#bento")} className="hover:text-foreground transition-colors">
+                Engine
+              </a>
+              <a href="#workflow" onClick={(e) => handleAnchor(e, "#workflow")} className="hover:text-foreground transition-colors">
+                Workflow
+              </a>
+              <a href="#playground" onClick={(e) => handleAnchor(e, "#playground")} className="hover:text-foreground transition-colors">
+                Cost Studio
+              </a>
+              <a href="#faq" onClick={(e) => handleAnchor(e, "#faq")} className="hover:text-foreground transition-colors">
+                FAQ
+              </a>
+            </nav>
 
-              {/* Sub-copy */}
-              <motion.p
-                variants={{
-                  hidden: { opacity: 0, y: 20 },
-                  visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: "easeOut" } },
-                }}
-                className="mt-5 text-lg text-muted-foreground leading-relaxed max-w-xl"
-              >
-                Upload your home&rsquo;s exterior, explore realistic renovation concepts, understand required
-                materials and estimate your renovation budget — before construction begins.
-              </motion.p>
+            <div className="flex items-center gap-2">
+              <ThemeToggle />
+              <Button variant="ghost" size="sm" onClick={() => navigate({ name: "auth", mode: "login" })}>
+                Sign in
+              </Button>
+              <Button size="sm" className="rounded-lg" onClick={() => navigate({ name: "auth", mode: "register" })}>
+                Start free
+                <ArrowRight className="h-3.5 w-3.5 ml-1" aria-hidden />
+              </Button>
+            </div>
+          </div>
 
-              {/* CTA buttons */}
-              <motion.div
-                variants={{
-                  hidden: { opacity: 0, y: 18 },
-                  visible: { opacity: 1, y: 0, transition: { duration: 0.55, ease: "easeOut" } },
-                }}
-                className="mt-8 flex flex-col sm:flex-row gap-3"
-              >
+          {/* Scrubbed GSAP Progress Hairline */}
+          <div
+            ref={progressBarRef}
+            className="h-[2px] w-full bg-primary origin-left"
+            style={{ transform: "scaleX(0)" }}
+            aria-hidden
+          />
+        </header>
+      </div>
+
+      <main className="flex-1 relative z-10">
+        {/* ============ FULL-BLEED EDITORIAL STARTUP HERO (VANTA WAVES) ============ */}
+        <section className="relative pt-12 pb-16 md:pt-16 md:pb-24 overflow-hidden">
+          <VantaBackdrop
+            variant="waves"
+            className="absolute inset-0 w-full h-full vanta-radial-fade opacity-90 dark:opacity-90"
+          />
+          <div
+            className="absolute inset-0 pointer-events-none bg-gradient-to-b from-background/40 via-background/15 to-background"
+            aria-hidden
+          />
+
+          <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6">
+            {/* Editorial Top Hero Copy */}
+            <div
+              ref={heroCopyRef}
+              className="mx-auto max-w-3xl text-center rounded-3xl px-4 py-5 bg-[radial-gradient(ellipse_at_center,rgba(246,244,239,0.92)_0%,rgba(246,244,239,0.74)_56%,transparent_100%)] dark:bg-[radial-gradient(ellipse_at_center,rgba(8,9,11,0.88)_0%,rgba(8,9,11,0.55)_56%,transparent_100%)]"
+            >
+              <div className="startup-hero-el inline-flex items-center gap-2 rounded-full border border-border bg-card/85 px-3.5 py-1 text-xs font-medium text-foreground mb-6 backdrop-blur-sm">
+                <ShieldCheck className="h-3.5 w-3.5 text-primary" aria-hidden />
+                <span>Exterior renovation studio &amp; INR quantity engine</span>
+              </div>
+
+              <h1 className="startup-hero-el font-display text-4xl sm:text-6xl md:text-[4rem] leading-[1.03] font-semibold tracking-tight text-foreground">
+                See Your Home Renovated Before Spending a Rupee
+              </h1>
+
+              <p className="startup-hero-el mt-5 text-base sm:text-lg text-muted-foreground leading-relaxed max-w-2xl mx-auto">
+                Upload one street photo to map exterior surfaces, test real building materials on your exact roofline and windows, and export an itemized INR contractor estimate.
+              </p>
+
+              <div className="startup-hero-el mt-8 flex flex-col sm:flex-row justify-center gap-3">
                 <Button
                   size="lg"
-                  className="text-base h-12 px-7 shadow-lg shadow-primary/20 hover:shadow-xl hover:shadow-primary/30 transition-all duration-300"
+                  className="h-12 px-7 text-base rounded-xl shadow-md"
                   onClick={() => navigate({ name: "auth", mode: "register" })}
                 >
                   Start Your Renovation
@@ -212,423 +322,453 @@ export function LandingPage() {
                 <Button
                   size="lg"
                   variant="outline"
-                  className="text-base h-12 px-7 backdrop-blur-sm bg-background/60 hover:bg-background/90 transition-all"
+                  className="h-12 px-7 text-base rounded-xl bg-card/80 backdrop-blur-sm hover:bg-card"
                   onClick={exploreDemo}
                   disabled={demoLoading}
                 >
                   {demoLoading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden /> : null}
                   Explore Demo Project
                 </Button>
-              </motion.div>
+              </div>
 
-              {demoError ? <p className="mt-3 text-sm text-destructive" role="alert">{demoError}</p> : null}
+              {demoError ? (
+                <p className="mt-3 text-sm text-destructive" role="alert">
+                  {demoError}
+                </p>
+              ) : null}
 
-              <motion.p
-                variants={{
-                  hidden: { opacity: 0 },
-                  visible: { opacity: 1, transition: { duration: 0.5 } },
-                }}
-                className="mt-4 text-xs text-muted-foreground"
-              >
-                Opens our sample project — a real two-storey home mapped, designed and estimated end-to-end.
-              </motion.p>
-
-              {/* Trust signals */}
-              <motion.div
-                variants={{
-                  hidden: { opacity: 0, y: 12 },
-                  visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: "easeOut" } },
-                }}
-                className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground pt-6 border-t border-border/50"
-              >
-                <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-4 w-4 text-primary" aria-hidden />Your photos stay private</span>
-                <span className="inline-flex items-center gap-1.5"><Clock className="h-4 w-4 text-primary" aria-hidden />Full plan in ~15 minutes</span>
-                <span className="inline-flex items-center gap-1.5"><Ruler className="h-4 w-4 text-primary" aria-hidden />Transparent measurements</span>
-              </motion.div>
-            </motion.div>
-
-            {/* RIGHT: image pane entrance */}
-            <motion.div
-              className="relative"
-              initial={{ opacity: 0, x: 40, scale: 0.97 }}
-              animate={{ opacity: 1, x: 0, scale: 1 }}
-              transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1], delay: 0.2 }}
-            >
-              <div className="absolute -inset-4 rounded-3xl bg-gradient-to-tr from-primary/10 via-amber-500/5 to-transparent blur-2xl -z-10" />
-              <BeforeAfterSlider
-                beforeSrc="/demo/before.jpg"
-                afterSrc="/demo/after.png"
-                beforeLabel="Original House"
-                afterLabel="AI Renovation Concept"
-                className="aspect-[16/10] shadow-2xl shadow-stone-900/20 ring-1 ring-border/80"
-                rounded="rounded-2xl"
-              />
-              <div className="mt-3.5 flex items-center justify-between text-xs text-muted-foreground px-1">
-                <span className="font-mono text-[11px] text-muted-foreground/80">Structure-preserved visualization</span>
-                <span className="flex items-center gap-1 font-mono text-[11px] text-primary">
-                  <Sparkles className="h-3 w-3" /> Drag to inspect surfaces
+              <div className="startup-hero-el mt-6 flex flex-wrap justify-center gap-x-6 gap-y-2 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5">
+                  <Lock className="h-3.5 w-3.5 text-primary" aria-hidden />
+                  Private project storage
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Clock className="h-3.5 w-3.5 text-primary" aria-hidden />
+                  {WIZARD_STEPS.length}-step guided workflow (~15 min)
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Ruler className="h-3.5 w-3.5 text-primary" aria-hidden />
+                  Editable door-scale calibration
                 </span>
               </div>
-            </motion.div>
-          </div>
-        </section>
+            </div>
 
-        {/* ============ SOCIAL PROOF STATS BAR ============ */}
-        <section className="border-b border-border/60 bg-secondary/40 dark:bg-secondary/20 py-5">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-0 md:divide-x divide-border/60">
-              {STATS.map((s, i) => (
-                <motion.div
-                  key={s.label}
-                  initial={{ opacity: 0, y: 16 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ duration: 0.5, delay: i * 0.08 }}
-                  className="flex flex-col items-center gap-1 text-center md:px-6"
-                >
-                  <s.icon className="h-4 w-4 text-primary mb-0.5" aria-hidden />
-                  <span className="font-display text-2xl font-semibold tracking-tight text-foreground">{s.value}</span>
-                  <span className="text-xs text-muted-foreground">{s.label}</span>
-                </motion.div>
-              ))}
+            {/* Wide Flagship Multi-Mode Stage */}
+            <div ref={stageRevealRef} className="startup-hero-stage mt-10 md:mt-12">
+              <HeroInteractiveStage />
             </div>
           </div>
         </section>
 
-        {/* ============ SCROLLYTELLING JOURNEY ============ */}
-        <section id="how">
+        {/* ============ KINETIC MATERIAL RIBBON ============ */}
+        <KineticMaterialRibbon />
+
+        {/* ============ STICKY SCROLL-SCRUBBED FACADE WIPE REVEAL ============ */}
+        <div id="reveal">
+          <ScrollFacadeRevealSection />
+        </div>
+
+        {/* ============ ASYMMETRIC STARTUP BENTO ENGINE ============ */}
+        <section id="bento" className="py-20 md:py-28 border-b border-border/60">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-12">
+              <div className="max-w-xl">
+                <h2 className="font-display text-3xl sm:text-4xl lg:text-[2.75rem] font-semibold tracking-tight leading-[1.1]">
+                  Built like a technical estimator, not a generic filter
+                </h2>
+              </div>
+              <p className="text-sm text-muted-foreground max-w-sm leading-relaxed">
+                Every design links polygon masks directly to manufacturer coverage rules across {CATEGORY_ORDER.length} finish categories.
+              </p>
+            </div>
+
+            <div className="bento-grid grid lg:grid-cols-12 gap-5">
+              {/* Tile 1: Geometry Lock Toggle Showcase */}
+              <SpotlightBentoCard className="bento-tile lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h3 className="font-display text-xl sm:text-2xl font-semibold">
+                    Structure-preserved rendering
+                  </h3>
+                  <div className="inline-flex rounded-lg border border-border bg-secondary/70 p-0.5 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setLockMode("locked")}
+                      className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                        lockMode === "locked" ? "bg-primary text-primary-foreground" : "text-muted-foreground"
+                      }`}
+                    >
+                      RenoVision Lock
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLockMode("generic")}
+                      className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                        lockMode === "generic" ? "bg-destructive text-white" : "text-muted-foreground"
+                      }`}
+                    >
+                      Unconstrained AI
+                    </button>
+                  </div>
+                </div>
+
+                <p className="mt-3 text-sm text-muted-foreground leading-relaxed max-w-xl">
+                  Windows, lintels, beams, and roofline geometry stay anchored in place. Materials change only inside your approved wall, pillar, balcony, and parapet masks.
+                </p>
+
+                <div className="mt-6 grid sm:grid-cols-3 gap-3">
+                  {[
+                    {
+                      label: "Window frames",
+                      locked: "Original openings untouched",
+                      generic: "Resized or hallucinated",
+                    },
+                    {
+                      label: "Roofline pitch",
+                      locked: "100% locked to house photo",
+                      generic: "Replaced with stock roof",
+                    },
+                    {
+                      label: "Structural columns",
+                      locked: "Retained at exact pixel coordinates",
+                      generic: "Moved or omitted",
+                    },
+                  ].map((row) => (
+                    <div
+                      key={row.label}
+                      className="rounded-xl border border-border/80 bg-secondary/40 p-3.5 text-xs"
+                    >
+                      <span className="font-medium text-foreground block">{row.label}</span>
+                      <div className="mt-2 flex items-start gap-1.5">
+                        {lockMode === "locked" ? (
+                          <>
+                            <Check className="h-3.5 w-3.5 text-emerald-500 shrink-0 mt-0.5" aria-hidden />
+                            <span className="text-muted-foreground">{row.locked}</span>
+                          </>
+                        ) : (
+                          <>
+                            <X className="h-3.5 w-3.5 text-destructive shrink-0 mt-0.5" aria-hidden />
+                            <span className="text-muted-foreground">{row.generic}</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </SpotlightBentoCard>
+
+              {/* Tile 2: Polygon Subtraction Math */}
+              <SpotlightBentoCard className="bento-tile lg:col-span-5 p-6 sm:p-8 flex flex-col justify-between">
+                <div>
+                  <h3 className="font-display text-xl sm:text-2xl font-semibold">
+                    Opening deduction math
+                  </h3>
+                  <p className="mt-2.5 text-sm text-muted-foreground leading-relaxed">
+                    Window and door voids are automatically subtracted from wall area polygons so paint and stone quantities aren&rsquo;t padded.
+                  </p>
+                </div>
+
+                <div className="mt-6 rounded-xl border border-border bg-secondary/45 p-4 font-mono text-xs space-y-2.5">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Gross facade span</span>
+                    <span className="text-foreground font-semibold">
+                      <AnimeCounter value={840} triggerOnView duration={700} /> sq ft
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-destructive">
+                    <span>- Protected openings (3)</span>
+                    <span>
+                      -<AnimeCounter value={160} triggerOnView duration={700} /> sq ft
+                    </span>
+                  </div>
+                  <div className="pt-2 border-t border-border flex justify-between text-sm font-semibold text-primary">
+                    <span>= Net paintable area</span>
+                    <span>
+                      <AnimeCounter value={680} triggerOnView duration={800} /> sq ft
+                    </span>
+                  </div>
+                </div>
+              </SpotlightBentoCard>
+
+              {/* Tile 3: Transparent INR Formulas */}
+              <SpotlightBentoCard className="bento-tile lg:col-span-5 p-6 sm:p-8 flex flex-col justify-between">
+                <div>
+                  <h3 className="font-display text-xl sm:text-2xl font-semibold">
+                    Every INR line stays editable
+                  </h3>
+                  <p className="mt-2.5 text-sm text-muted-foreground leading-relaxed">
+                    Override local material rates, civil contractor labor rates, or wastage percentages anytime — low and high budgets recalculate live.
+                  </p>
+                </div>
+
+                <div className="mt-6 rounded-xl border border-border bg-secondary/45 p-4 space-y-2 text-xs font-mono">
+                  <div className="text-muted-foreground">
+                    qty = ceil((netArea / coverage) × (1 + wastage))
+                  </div>
+                  <div className="flex items-center justify-between pt-2 border-t border-border">
+                    <span className="text-muted-foreground">Material total</span>
+                    <span className="text-foreground font-semibold">qty × unitRateINR</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Labor total</span>
+                    <span className="text-foreground font-semibold">area × laborRateINR</span>
+                  </div>
+                </div>
+              </SpotlightBentoCard>
+
+              {/* Tile 4: Contractor Dossier Preview Stack */}
+              <SpotlightBentoCard className="bento-tile lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between group">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                  <div className="max-w-md">
+                    <h3 className="font-display text-xl sm:text-2xl font-semibold">
+                      Contractor-ready PDF dossier
+                    </h3>
+                    <p className="mt-2.5 text-sm text-muted-foreground leading-relaxed">
+                      Export side-by-side concepts, surface area schedules, paint litres, tile boxes, and assumptions to hand straight to suppliers for transparent bidding.
+                    </p>
+                  </div>
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary shrink-0">
+                    <FileText className="h-5 w-5" aria-hidden />
+                  </span>
+                </div>
+
+                {/* Layered architectural cards fanning on hover */}
+                <div className="mt-6 grid sm:grid-cols-3 gap-3">
+                  {[
+                    { code: "Sheet 01", title: "Visual Concepts", detail: "Original vs preferred look" },
+                    { code: "Sheet 02", title: "Quantity Schedule", detail: "Litres, boxes, running ft" },
+                    { code: "Sheet 03", title: "Rate Assumptions", detail: "Editable INR budget band" },
+                  ].map((sheet, idx) => (
+                    <div
+                      key={sheet.code}
+                      className="rounded-xl border border-border bg-background/90 p-3.5 transition-transform duration-300 group-hover:-translate-y-1"
+                      style={{ transitionDelay: `${idx * 40}ms` }}
+                    >
+                      <span className="text-[11px] font-mono text-primary block">{sheet.code}</span>
+                      <span className="text-sm font-semibold text-foreground mt-1 block">{sheet.title}</span>
+                      <span className="text-xs text-muted-foreground mt-0.5 block">{sheet.detail}</span>
+                    </div>
+                  ))}
+                </div>
+              </SpotlightBentoCard>
+            </div>
+          </div>
+        </section>
+
+        {/* ============ 6-STAGE ARCHITECTURAL WORKFLOW ============ */}
+        <section id="workflow">
           <ArchitecturalScrollytelling />
         </section>
 
-        {/* ============ CAPABILITIES ============ */}
-        <section id="capabilities" className="border-b border-border/60 py-16 md:py-24 bg-secondary/30 relative">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <motion.div
-              initial={{ opacity: 0, y: 24 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-80px" }}
-              transition={{ duration: 0.6 }}
-              className="text-center max-w-2xl mx-auto"
-            >
-              <Badge variant="outline" className="mb-3 border-primary/30 text-primary bg-primary/5">
-                Precision &amp; Architecture
-              </Badge>
-              <h2 className="font-display text-3xl md:text-4xl font-semibold tracking-tight">
-                Built like a planning tool, not a toy
-              </h2>
-              <p className="mt-3 text-muted-foreground">
-                Engineered with spatial polygon boundaries, Indian numbering standards, and real supplier formulas.
-              </p>
-            </motion.div>
-
-            <div className="mt-12 grid md:grid-cols-3 gap-6">
-              {CAPABILITIES.map((c, i) => (
-                <motion.div
-                  key={c.title}
-                  custom={i}
-                  variants={fadeUp}
-                  initial="hidden"
-                  whileInView="visible"
-                  viewport={{ once: true, margin: "-60px" }}
-                  className="rounded-2xl border border-border/80 dark:border-border/60 bg-card p-7 shadow-sm hover:shadow-lg transition-all duration-300 hover:border-primary/40 dark:hover:border-primary/50 group"
-                >
-                  <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary mb-5 group-hover:bg-primary/15 transition-colors">
-                    <c.icon className="h-6 w-6" aria-hidden />
-                  </span>
-                  <h3 className="text-lg font-semibold tracking-tight">{c.title}</h3>
-                  <p className="mt-2.5 text-sm text-muted-foreground leading-relaxed">{c.text}</p>
-                </motion.div>
-              ))}
-            </div>
-
-            {/* Live Interactive Comparison Showcase */}
-            <motion.div
-              initial={{ opacity: 0, scale: 0.98, y: 30 }}
-              whileInView={{ opacity: 1, scale: 1, y: 0 }}
-              viewport={{ once: true, margin: "-80px" }}
-              transition={{ duration: 0.7, ease: "easeOut" }}
-              className="mt-14"
-            >
+        {/* ============ CONCEPT & COST PLAYGROUND (VANTA NET BACKDROP) ============ */}
+        <section id="playground" className="relative py-20 md:py-28 border-b border-border/60 bg-secondary/35 overflow-hidden">
+          <VantaBackdrop
+            variant="net"
+            className="absolute inset-0 w-full h-full opacity-80 dark:opacity-65"
+          />
+          <div
+            className="absolute inset-0 pointer-events-none bg-gradient-to-b from-background/55 via-transparent to-background/60"
+            aria-hidden
+          />
+          <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 space-y-12">
+            <div ref={showcaseWrapRef}>
               <InteractiveFacadeShowcase />
-            </motion.div>
+            </div>
+            <div ref={roiWrapRef}>
+              <ArchitecturalRoiCalculator />
+            </div>
           </div>
         </section>
 
-        {/* ============ WHY ============ */}
-        <section id="why" className="border-b border-border/60 py-16 md:py-24">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="mb-14">
-              <ArchitecturalRoiCalculator />
-            </div>
-
-            <div className="grid lg:grid-cols-2 gap-12">
-              <motion.div
-                initial={{ opacity: 0, x: -24 }}
-                whileInView={{ opacity: 1, x: 0 }}
-                viewport={{ once: true, margin: "-60px" }}
-                transition={{ duration: 0.65 }}
-              >
-                <h2 className="font-display text-3xl md:text-4xl font-semibold tracking-tight">
-                  Why homeowners plan here first
+        {/* ============ HONEST SCOPE & INTERACTIVE FAQ SPLIT ============ */}
+        <section id="faq" className="py-20 md:py-24 border-b border-border/60">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 grid lg:grid-cols-12 gap-8 items-start">
+            <div className="lg:col-span-5 space-y-5">
+              <div className="rounded-2xl border border-border bg-card p-6 sm:p-7">
+                <h2 className="font-display text-2xl font-semibold text-foreground">
+                  Scope &amp; transparent limits
                 </h2>
-                <ul className="mt-6 space-y-4">
-                  {[
-                    ["Decide with your eyes", "Most renovation regret comes from imagining a look wrong. See it on your actual house before spending a rupee."],
-                    ["Know your quantities", "Walk into a paint shop knowing litres, boxes and running feet — with wastage included — instead of guessing."],
-                    ["Compare concepts honestly", "Design A vs B with real totals, not vibes. Pick the concept that fits your budget."],
-                    ["Take control of quotes", "When contractors quote, you have a line-by-line reference to negotiate against."],
-                  ].map(([title, text], i) => (
-                    <motion.li
-                      key={title}
-                      custom={i}
-                      variants={fadeUp}
-                      initial="hidden"
-                      whileInView="visible"
-                      viewport={{ once: true }}
-                      className="flex gap-3.5"
-                    >
-                      <span className="mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
-                        <ShieldCheck className="h-3 w-3" aria-hidden />
-                      </span>
-                      <div>
-                        <h3 className="text-sm font-semibold">{title}</h3>
-                        <p className="mt-1 text-sm text-muted-foreground leading-relaxed">{text}</p>
-                      </div>
-                    </motion.li>
-                  ))}
-                </ul>
-              </motion.div>
-
-              <motion.div
-                initial={{ opacity: 0, x: 24 }}
-                whileInView={{ opacity: 1, x: 0 }}
-                viewport={{ once: true, margin: "-60px" }}
-                transition={{ duration: 0.65 }}
-                className="rounded-2xl border border-border/80 bg-card p-6 md:p-8"
-              >
-                <h3 className="font-display text-xl font-semibold">What&rsquo;s included — and what&rsquo;s not</h3>
                 <div className="mt-5 space-y-4 text-sm">
                   <div>
-                    <p className="font-medium text-primary">Included</p>
+                    <p className="font-semibold text-primary">Included in RenoVision</p>
                     <p className="mt-1 text-muted-foreground leading-relaxed">
-                      Exterior renovation planning for residential buildings — independent houses, bungalows and
-                      low-rise apartments: visualization, surface estimation, material quantities and indicative costs.
+                      Exterior renovation planning for houses, bungalows, and low-rise facades: visualization, surface measurement, material quantities, and indicative INR budgets.
                     </p>
                   </div>
-                  <div>
-                    <p className="font-medium text-destructive">Not included</p>
+                  <div className="pt-4 border-t border-border/70">
+                    <p className="font-semibold text-destructive">Not included</p>
                     <p className="mt-1 text-muted-foreground leading-relaxed">
-                      Interior design, structural engineering calculations, safety certification, legally binding
-                      estimates or architectural drawings. This platform advises — it does not certify.
+                      Interior layout design, structural engineering sign-off, statutory certification, or legally binding contractor quotations.
+                    </p>
+                  </div>
+                  <div className="pt-4 border-t border-border/70">
+                    <p className="font-semibold text-foreground">Improving measurement accuracy</p>
+                    <p className="mt-1 text-muted-foreground leading-relaxed">
+                      Camera angle and tree occlusion affect visual sizing. Enter one known reference measurement (such as your main door height) to rescale the entire elevation.
                     </p>
                   </div>
                 </div>
-              </motion.div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-7">
+              <ArchitecturalFAQ />
             </div>
           </div>
         </section>
 
-        {/* ============ ARCHITECTURAL FAQ ============ */}
-        <section id="faq" className="border-b border-border/60 py-16 md:py-24 bg-secondary/20">
-          <div className="mx-auto max-w-4xl px-4 sm:px-6">
-            <ArchitecturalFAQ />
-          </div>
-        </section>
+        {/* ============ VANTA FOG OBSIDIAN FINALE CTA ============ */}
+        <section className="py-20 md:py-28 bg-background">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="relative rounded-3xl overflow-hidden bg-[#08090b] border border-stone-800 shadow-2xl px-6 py-16 sm:px-12 md:py-24 text-center">
+              <VantaBackdrop variant="fog" forceDark className="absolute inset-0 w-full h-full opacity-90" />
+              <div
+                className="absolute inset-0 pointer-events-none bg-gradient-to-b from-[#08090b]/55 via-[#08090b]/40 to-[#08090b]/80"
+                aria-hidden
+              />
+              {/* Subtle CAD watermark inside obsidian finale */}
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center opacity-15 text-[#e08b52]">
+                <ArchitecturalBlueprintSvg className="w-[460px] h-auto" />
+              </div>
 
-        {/* ============ LIMITATIONS ============ */}
-        <section id="limits" className="border-b border-border/60 py-14 bg-secondary/40">
-          <div className="mx-auto max-w-3xl px-4 sm:px-6 text-center">
-            <h2 className="font-display text-2xl font-semibold">Honest limitations</h2>
-            <p className="mt-4 text-sm text-muted-foreground leading-relaxed">
-              Visual measurements are approximate — camera perspective, unknown true dimensions, occlusion and
-              unusual architecture all affect accuracy. Every estimate clearly shows its assumptions and confidence.
-              Costs depend on location, market conditions and your contractor&rsquo;s quotation; treat our numbers as
-              a planning range, not a final price. Where precision matters, enter your own reference measurement
-              (like your main door size) and the whole model rescales.
-            </p>
-          </div>
-        </section>
+              <div className="relative z-10 mx-auto max-w-2xl">
+                <h2 className="font-display text-3xl sm:text-5xl font-semibold tracking-tight text-white leading-[1.08]">
+                  Plan your facade before contractors pick up a brush
+                </h2>
+                <p className="mt-4 text-base text-stone-300 leading-relaxed max-w-xl mx-auto">
+                  Start with the sample residence or upload your own front-facing house photo — your designs, measurements, and PDF briefs save automatically.
+                </p>
 
-        {/* ============ PREMIUM CTA ============ */}
-        <section className="py-20 md:py-28 relative overflow-hidden bg-background">
-          {/* Background: obsidian card with bronze ambient glow */}
-          <div className="absolute inset-6 md:inset-12 rounded-3xl bg-[#0c0d0e] dark:bg-[#0a0b0c] shadow-2xl" />
-          <div className="absolute inset-6 md:inset-12 rounded-3xl overflow-hidden">
-            <div
-              className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[300px] rounded-full"
-              style={{
-                background: "radial-gradient(ellipse at center, rgba(201,138,88,0.22) 0%, rgba(201,138,88,0.04) 55%, transparent 75%)",
-                filter: "blur(48px)",
-              }}
-              aria-hidden
-            />
-            <div
-              className="absolute bottom-0 right-0 w-[400px] h-[260px] rounded-full"
-              style={{
-                background: "radial-gradient(ellipse at center, rgba(201,138,88,0.1) 0%, transparent 70%)",
-                filter: "blur(60px)",
-              }}
-              aria-hidden
-            />
-            {/* subtle grid */}
-            <div
-              className="absolute inset-0 opacity-[0.03]"
-              style={{
-                backgroundImage: "linear-gradient(rgba(255,255,255,0.8) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.8) 1px, transparent 1px)",
-                backgroundSize: "40px 40px",
-              }}
-              aria-hidden
-            />
-          </div>
-
-          <div className="relative mx-auto max-w-3xl px-4 sm:px-6 text-center z-10">
-            {/* Top badge */}
-            <motion.div
-              initial={{ opacity: 0, y: -12 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.5 }}
-              className="inline-flex items-center gap-2 rounded-full border border-[#c98a58]/30 bg-[#c98a58]/10 px-4 py-1.5 text-xs font-mono font-semibold text-[#c98a58] mb-7"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              Free to explore — no credit card required
-            </motion.div>
-
-            <motion.h2
-              initial={{ opacity: 0, y: 24 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1], delay: 0.08 }}
-              className="font-display text-4xl md:text-5xl font-semibold tracking-tight text-white leading-[1.1]"
-            >
-              Your home&rsquo;s next look is{" "}
-              <span className="text-[#c98a58] italic font-normal">one photo away</span>
-            </motion.h2>
-
-            <motion.p
-              initial={{ opacity: 0, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6, delay: 0.14 }}
-              className="mt-4 text-base text-zinc-400 leading-relaxed max-w-xl mx-auto"
-            >
-              Upload a photo. The AI maps every surface, generates renovation concepts for your ACTUAL house,
-              and produces a material-and-cost plan — in minutes.
-            </motion.p>
-
-            {/* Trust chips */}
-            <motion.div
-              initial={{ opacity: 0, y: 14 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.5, delay: 0.2 }}
-              className="mt-7 flex flex-wrap justify-center gap-3"
-            >
-              {[
-                { icon: Lock, text: "Photos stay private" },
-                { icon: MapPin, text: "Indian market rates" },
-                { icon: Clock, text: "15-min full plan" },
-              ].map(({ icon: Icon, text }) => (
-                <span
-                  key={text}
-                  className="inline-flex items-center gap-1.5 text-xs text-zinc-400 border border-white/10 bg-white/5 rounded-full px-3.5 py-1.5"
-                >
-                  <Icon className="h-3.5 w-3.5 text-[#c98a58]" />
-                  {text}
-                </span>
-              ))}
-            </motion.div>
-
-            {/* CTA buttons */}
-            <motion.div
-              initial={{ opacity: 0, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.55, delay: 0.26 }}
-              className="mt-9 flex flex-col sm:flex-row justify-center gap-3"
-            >
-              <Button
-                size="lg"
-                className="h-13 px-9 text-base font-semibold rounded-xl shadow-lg hover:shadow-xl transition-all duration-300"
-                style={{ background: "linear-gradient(135deg, #c98a58 0%, #b87340 100%)", color: "#0c0d0e" }}
-                onClick={() => navigate({ name: "auth", mode: "register" })}
-              >
-                Start Your Renovation
-                <ArrowRight className="h-4 w-4 ml-1.5" />
-              </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                className="h-13 px-9 text-base rounded-xl border-white/20 bg-white/5 text-white hover:bg-white/10 hover:border-white/30 transition-all"
-                onClick={exploreDemo}
-                disabled={demoLoading}
-              >
-                {demoLoading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
-                Explore Demo Project
-              </Button>
-            </motion.div>
+                <div className="mt-8 flex flex-col sm:flex-row justify-center gap-3">
+                  <Button
+                    size="lg"
+                    className="h-12 px-8 text-base font-semibold rounded-xl bg-[#e08b52] hover:bg-[#cf7c44] text-[#08090b] shadow-lg"
+                    onClick={() => navigate({ name: "auth", mode: "register" })}
+                  >
+                    Create Free Account
+                    <ArrowRight className="h-4 w-4 ml-1.5" aria-hidden />
+                  </Button>
+                  <Button
+                    size="lg"
+                    variant="outline"
+                    className="h-12 px-8 text-base rounded-xl border-white/25 bg-black/35 text-white hover:bg-white/10"
+                    onClick={exploreDemo}
+                    disabled={demoLoading}
+                  >
+                    {demoLoading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden /> : null}
+                    Open Demo Workspace
+                  </Button>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
       </main>
 
-      {/* ============ FOOTER ============ */}
-      <footer className="border-t border-border bg-card dark:bg-[#0f1011]">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 py-14">
+      {/* ============ STARTUP FOOTER ============ */}
+      <footer className="relative z-10 border-t border-border bg-card dark:bg-[#0d0e12]">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 py-12">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-10 md:gap-6">
-            {/* Brand column */}
             <div className="col-span-2 md:col-span-1">
-              <a href="#/" className="flex items-center gap-2.5 mb-4">
+              <a
+                href="#/"
+                onClick={(e) => {
+                  e.preventDefault();
+                  scrollTo(0);
+                }}
+                className="flex items-center gap-2.5 mb-3.5"
+              >
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                   <Home className="h-4 w-4" aria-hidden />
                 </span>
-                <span className="font-display text-base font-semibold tracking-tight">RenoVision<span className="text-primary"> AI</span></span>
+                <span className="font-display text-base font-semibold tracking-tight">
+                  RenoVision<span className="text-primary"> AI</span>
+                </span>
               </a>
-              <p className="text-xs text-muted-foreground leading-relaxed max-w-[200px]">
-                AI-powered exterior renovation planning for Indian homeowners. See it before you build it.
+              <p className="text-xs text-muted-foreground leading-relaxed max-w-[220px]">
+                Exterior house renovation visualization, surface mapping, and transparent INR estimation.
               </p>
-              <div className="mt-5 flex flex-wrap gap-2">
-                {[
-                  { icon: ShieldCheck, text: "Private by default" },
-                  { icon: MapPin, text: "Indian rates" },
-                ].map(({ icon: Icon, text }) => (
-                  <span
-                    key={text}
-                    className="inline-flex items-center gap-1 text-[11px] text-muted-foreground border border-border/60 rounded-full px-2.5 py-1"
-                  >
-                    <Icon className="h-3 w-3 text-primary" />
-                    {text}
-                  </span>
-                ))}
+              <div className="mt-4 flex flex-wrap gap-2">
+                <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground border border-border rounded-full px-2.5 py-1">
+                  <Layers className="h-3 w-3 text-primary" aria-hidden />
+                  7 material groups
+                </span>
+                <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground border border-border rounded-full px-2.5 py-1">
+                  <MapPin className="h-3 w-3 text-primary" aria-hidden />
+                  INR formatting
+                </span>
               </div>
             </div>
 
-            {/* Link columns */}
-            {Object.entries(FOOTER_LINKS).map(([heading, links]) => (
-              <div key={heading}>
-                <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground/70 mb-4">{heading}</p>
-                <ul className="space-y-2.5">
-                  {links.map((link) => (
-                    <li key={link}>
-                      <a
-                        href="#/"
-                        className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-                      >
-                        {link}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+            <div>
+              <p className="text-xs font-semibold text-foreground mb-3.5">Platform</p>
+              <ul className="space-y-2.5 text-sm text-muted-foreground">
+                <li>
+                  <a href="#workflow" onClick={(e) => handleAnchor(e, "#workflow")} className="hover:text-foreground transition-colors">
+                    8-step workflow
+                  </a>
+                </li>
+                <li>
+                  <a href="#bento" onClick={(e) => handleAnchor(e, "#bento")} className="hover:text-foreground transition-colors">
+                    Estimation engine
+                  </a>
+                </li>
+                <li>
+                  <a href="#playground" onClick={(e) => handleAnchor(e, "#playground")} className="hover:text-foreground transition-colors">
+                    Cost simulator
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <p className="text-xs font-semibold text-foreground mb-3.5">Resources</p>
+              <ul className="space-y-2.5 text-sm text-muted-foreground">
+                <li>
+                  <button
+                    type="button"
+                    onClick={exploreDemo}
+                    className="hover:text-foreground transition-colors text-left"
+                  >
+                    Live demo project
+                  </button>
+                </li>
+                <li>
+                  <a href="#faq" onClick={(e) => handleAnchor(e, "#faq")} className="hover:text-foreground transition-colors">
+                    FAQ &amp; scope
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <p className="text-xs font-semibold text-foreground mb-3.5">Workspace</p>
+              <ul className="space-y-2.5 text-sm text-muted-foreground">
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => navigate({ name: "auth", mode: "register" })}
+                    className="hover:text-foreground transition-colors text-left"
+                  >
+                    Create account
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => navigate({ name: "auth", mode: "login" })}
+                    className="hover:text-foreground transition-colors text-left"
+                  >
+                    Sign in
+                  </button>
+                </li>
+              </ul>
+            </div>
           </div>
 
-          {/* Bottom bar */}
-          <div className="mt-10 pt-6 border-t border-border/60 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <p className="text-xs text-muted-foreground">
-              &copy; {new Date().getFullYear()} RenoVision AI. All rights reserved.
-            </p>
+          <div className="mt-10 pt-6 border-t border-border/70 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <p className="text-xs text-muted-foreground">&copy; {new Date().getFullYear()} RenoVision AI.</p>
             <p className="text-xs text-muted-foreground text-center sm:text-right max-w-md">
-              Cost estimates are advisory. Measurements are visual approximations, not architectural drawings.
+              Estimates are advisory and rely on user-editable rates. Measurements are visual approximations.
             </p>
           </div>
         </div>
