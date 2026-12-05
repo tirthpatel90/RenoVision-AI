@@ -14,6 +14,7 @@ import { LandingPage } from "./LandingPage";
 import { AuthScreen } from "./AuthScreen";
 import { Dashboard } from "./Dashboard";
 import { ProjectWorkspace } from "./project/ProjectWorkspace";
+import { SmoothScrollProvider } from "@/components/SmoothScrollProvider";
 
 export function AppShell() {
   const { route, user, userLoaded, setUser, setUserLoaded, syncFromHash } = useAppStore();
@@ -70,20 +71,24 @@ export function AppShell() {
     );
   }
 
-  switch (route.name) {
-    case "landing":
-      return <LandingPage />;
-    case "auth":
-      return user ? <Dashboard onLogout={logout} /> : <AuthScreen />;
-    case "dashboard":
-      return user ? <Dashboard onLogout={logout} /> : <AuthScreen />;
-    case "project":
-      return user ? (
-        <ProjectWorkspace onLogout={logout} projectId={route.projectId} initialStep={route.step} />
-      ) : (
-        <AuthScreen />
-      );
-    default:
-      return <LandingPage />;
-  }
+  const content = (() => {
+    switch (route.name) {
+      case "landing":
+        return <LandingPage />;
+      case "auth":
+        return user ? <Dashboard onLogout={logout} /> : <AuthScreen />;
+      case "dashboard":
+        return user ? <Dashboard onLogout={logout} /> : <AuthScreen />;
+      case "project":
+        return user ? (
+          <ProjectWorkspace onLogout={logout} projectId={route.projectId} initialStep={route.step} />
+        ) : (
+          <AuthScreen />
+        );
+      default:
+        return <LandingPage />;
+    }
+  })();
+
+  return <SmoothScrollProvider>{content}</SmoothScrollProvider>;
 }
