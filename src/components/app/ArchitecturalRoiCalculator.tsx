@@ -1,18 +1,18 @@
 "use client";
 
-// Interactive Real-Time Architecture ROI & Value Estimator
-// An elite, tactile calculator showing property value appreciation, energy efficiency,
-// and curb appeal multiplier alongside live material and contractor cost takeoffs.
+// ArchitecturalRoiCalculator — real-time elevation budget & equity estimator.
+// Uses AnimeCounter for smooth tabular-nums value transitions across sliders and finish tiers.
 
-import { useState, useMemo } from "react";
-import { TrendingUp, Sparkles, Building2, Home, CheckCircle2, IndianRupee } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Home, CheckCircle2 } from "lucide-react";
 import { formatINR } from "@/lib/money";
+import { AnimeCounter } from "@/components/AnimeCounter";
 
 interface ElevationTier {
   id: string;
   name: string;
   tagline: string;
-  ratePerSqFt: number; // in INR
+  ratePerSqFt: number;
   curbAppreciation: string;
   recommendedFor: string;
 }
@@ -24,7 +24,7 @@ const ELEVATION_TIERS: ElevationTier[] = [
     tagline: "Weatherproof silicone emulsion, stone trim & protective coping",
     ratePerSqFt: 75,
     curbAppreciation: "+8% to 12%",
-    recommendedFor: "Bungalows & villas looking for high-durability refresh",
+    recommendedFor: "Bungalows and villas looking for a durable exterior refresh",
   },
   {
     id: "contemporary",
@@ -32,15 +32,15 @@ const ELEVATION_TIERS: ElevationTier[] = [
     tagline: "Split-face natural stone cladding, grooved stucco & glass balcony",
     ratePerSqFt: 165,
     curbAppreciation: "+14% to 18%",
-    recommendedFor: "Modern luxury homes and prime urban residences",
+    recommendedFor: "Modern family homes and independent urban residences",
   },
   {
     id: "bespoke",
-    name: "Architectural Dry-Clad Porcelain",
-    tagline: "Large-format ventilated porcelain slabs, teak louvers & concealed LEDs",
+    name: "Dry-Clad Porcelain & Louvers",
+    tagline: "Large-format ventilated porcelain slabs, timber louvers & lighting",
     ratePerSqFt: 310,
     curbAppreciation: "+20% to 28%",
-    recommendedFor: "Ultra-luxury bespoke estates & contemporary architecture",
+    recommendedFor: "Bespoke estates and contemporary architectural elevations",
   },
 ];
 
@@ -61,8 +61,6 @@ export function ArchitecturalRoiCalculator() {
 
     const materialPortion = Math.round(totalCost * 0.64);
     const laborPortion = Math.round(totalCost * 0.36);
-
-    // Estimated value upside on home
     const estimatedValueBoost = Math.round(totalCost * 2.3);
 
     return {
@@ -76,65 +74,51 @@ export function ArchitecturalRoiCalculator() {
   }, [facadeArea, selectedTier, includeGlassUpgrade]);
 
   return (
-    <div className="rounded-3xl border border-stone-800/80 bg-gradient-to-b from-stone-950 via-stone-900 to-stone-950 text-white shadow-2xl p-6 sm:p-10 relative overflow-hidden ring-1 ring-white/10">
-      {/* Ambient background lighting */}
-      <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-primary/10 rounded-full blur-[120px] pointer-events-none" />
-
+    <div className="rounded-2xl border border-stone-800 bg-[#111214] text-white shadow-2xl p-6 sm:p-10 relative overflow-hidden">
       {/* Header */}
-      <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between pb-8 border-b border-stone-800 gap-6">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between pb-8 border-b border-stone-800 gap-6">
         <div>
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-mono font-medium bg-amber-500/10 text-amber-400 border border-amber-500/20 mb-3">
-            <TrendingUp className="h-3.5 w-3.5" />
-            <span>Smart Renovation Economics</span>
-          </div>
           <h3 className="font-display text-2xl sm:text-3xl lg:text-4xl font-semibold tracking-tight text-white">
-            Plan your investment & value appreciation
+            Simulate elevation area, materials &amp; budget range
           </h3>
-          <p className="text-stone-400 text-sm mt-1 max-w-xl">
-            Simulate exterior surface dimensions and architectural finish tiers. See real material takeoffs and estimated equity appreciation before spending a single rupee.
+          <p className="text-stone-400 text-sm mt-2 max-w-xl leading-relaxed">
+            Adjust surface area and finish specification to preview material vs labor splits and indicative curb-value impact before requesting contractor quotes.
           </p>
         </div>
 
-        {/* Live ROI Metric Card */}
-        <div className="flex gap-4 sm:gap-6 shrink-0">
-          <div className="rounded-2xl border border-stone-800 bg-stone-950/80 p-4 px-6 text-center sm:text-left">
-            <span className="text-[10px] font-mono uppercase tracking-wider text-stone-500 block">
-              Estimated Total Budget
+        {/* Live Animated Metric Summary */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 shrink-0">
+          <div className="rounded-xl border border-stone-800 bg-stone-950/90 px-5 py-4">
+            <span className="text-xs text-stone-400 block">Indicative total budget</span>
+            <span className="text-2xl sm:text-3xl font-display font-semibold text-emerald-400 mt-1 block">
+              <AnimeCounter value={stats.totalCost} duration={500} formatter={formatINR} />
             </span>
-            <span className="text-2xl sm:text-3xl font-display font-semibold text-emerald-400 mt-0.5 block">
-              {formatINR(stats.totalCost)}
-            </span>
-            <span className="text-[11px] font-mono text-stone-400 mt-1 block">
-              Materials + Labor Included
-            </span>
+            <span className="text-[11px] text-stone-400 mt-1 block">Materials + labor</span>
           </div>
 
-          <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 px-6 text-center sm:text-left">
-            <span className="text-[10px] font-mono uppercase tracking-wider text-amber-400/80 block">
-              Estimated Equity Upside
+          <div className="rounded-xl border border-[#e08b52]/35 bg-[#e08b52]/10 px-5 py-4">
+            <span className="text-xs text-[#f0ba92] block">Indicative property value lift</span>
+            <span className="text-2xl sm:text-3xl font-display font-semibold text-[#f3c7a5] mt-1 block">
+              +<AnimeCounter value={stats.estimatedValueBoost} duration={550} formatter={formatINR} />
             </span>
-            <span className="text-2xl sm:text-3xl font-display font-semibold text-amber-300 mt-0.5 block">
-              +{formatINR(stats.estimatedValueBoost)}
-            </span>
-            <span className="text-[11px] font-mono text-amber-200/60 mt-1 block">
-              Curb Appeal Boost: {selectedTier.curbAppreciation}
+            <span className="text-[11px] text-stone-300 mt-1 block">
+              Typical appreciation: {selectedTier.curbAppreciation}
             </span>
           </div>
         </div>
       </div>
 
       {/* Main Interactive Controls */}
-      <div className="relative z-10 grid lg:grid-cols-12 gap-8 pt-8">
-        {/* Left Column: Surface Area Slider & Tier Buttons */}
+      <div className="grid lg:grid-cols-12 gap-8 pt-8">
         <div className="lg:col-span-7 space-y-6">
           {/* Surface Area Slider */}
-          <div className="rounded-2xl border border-stone-800/80 bg-stone-900/40 p-5 backdrop-blur-sm">
+          <div className="rounded-xl border border-stone-800 bg-stone-900/50 p-5">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold text-stone-200 flex items-center gap-2">
-                <Home className="h-4 w-4 text-amber-400" />
-                Total Exterior Elevation Surface
+              <span className="text-sm font-medium text-stone-200 flex items-center gap-2">
+                <Home className="h-4 w-4 text-[#c98a58]" aria-hidden />
+                Exterior elevation area
               </span>
-              <span className="text-lg font-mono font-bold text-white">
+              <span className="text-lg font-mono font-semibold text-white tabular-nums">
                 {facadeArea.toLocaleString("en-IN")}{" "}
                 <span className="text-xs font-normal text-stone-400">sq ft</span>
               </span>
@@ -147,21 +131,21 @@ export function ArchitecturalRoiCalculator() {
               step={100}
               value={facadeArea}
               onChange={(e) => setFacadeArea(Number(e.target.value))}
-              className="w-full mt-4 h-2 bg-stone-800 rounded-lg appearance-none cursor-pointer accent-amber-500"
+              className="w-full mt-4 h-2 bg-stone-800 rounded-lg appearance-none cursor-pointer accent-[#c98a58]"
               aria-label="Adjust facade area"
             />
 
-            <div className="flex justify-between text-[11px] font-mono text-stone-400 mt-2">
-              <span>800 sq ft (Compact Villa)</span>
-              <span>2,500 sq ft (Independent Bungalow)</span>
-              <span>6,500 sq ft (Palatial Estate)</span>
+            <div className="flex justify-between text-[11px] text-stone-400 mt-2">
+              <span>800 sq ft (Compact)</span>
+              <span>2,500 sq ft (Independent home)</span>
+              <span>6,500 sq ft (Estate)</span>
             </div>
           </div>
 
-          {/* Tier Buttons */}
+          {/* Tier Selection */}
           <div>
-            <span className="text-xs font-mono uppercase tracking-wider text-stone-400 block mb-3 font-semibold">
-              Select Architectural Finish Specification
+            <span className="text-xs font-medium text-stone-300 block mb-3">
+              Architectural finish tier
             </span>
             <div className="grid sm:grid-cols-3 gap-3">
               {ELEVATION_TIERS.map((tier) => {
@@ -171,21 +155,16 @@ export function ArchitecturalRoiCalculator() {
                     key={tier.id}
                     type="button"
                     onClick={() => setSelectedTierId(tier.id)}
-                    className={`p-4 rounded-2xl text-left border transition-all duration-300 relative flex flex-col justify-between ${
+                    className={`p-4 rounded-xl text-left border transition-colors duration-200 flex flex-col justify-between ${
                       isSelected
-                        ? "border-amber-400/90 bg-amber-500/10 shadow-lg shadow-amber-500/5 ring-1 ring-amber-400/40"
-                        : "border-stone-800/80 bg-stone-900/30 text-stone-400 hover:border-stone-700 hover:text-stone-200"
+                        ? "border-[#c98a58] bg-[#c98a58]/10 text-white"
+                        : "border-stone-800 bg-stone-900/40 text-stone-400 hover:border-stone-700 hover:text-stone-200"
                     }`}
                   >
                     <div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-mono font-bold text-amber-400">
-                          ₹{tier.ratePerSqFt}/sq ft
-                        </span>
-                        {isSelected && (
-                          <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
-                        )}
-                      </div>
+                      <span className="text-xs font-mono font-semibold text-[#c98a58] tabular-nums">
+                        ₹{tier.ratePerSqFt} / sq ft
+                      </span>
                       <h4 className="text-sm font-semibold text-white mt-1.5">{tier.name}</h4>
                       <p className="text-[11px] text-stone-400 mt-1 leading-snug line-clamp-2">
                         {tier.tagline}
@@ -198,25 +177,27 @@ export function ArchitecturalRoiCalculator() {
           </div>
 
           {/* Balcony Upgrade Toggle */}
-          <div className="flex items-center justify-between p-4 rounded-2xl border border-stone-800/80 bg-stone-900/40">
+          <div className="flex items-center justify-between gap-4 p-4 rounded-xl border border-stone-800 bg-stone-900/50">
             <div>
-              <p className="text-sm font-medium text-stone-200">
-                Cantilever Balcony Glass & Railing Upgrade
+              <p className="text-sm font-medium text-stone-100">
+                Cantilever balcony toughened glass railing
               </p>
-              <p className="text-xs text-stone-400">
-                12mm laminated toughened glass with concealed SS304 channel
+              <p className="text-xs text-stone-400 mt-0.5">
+                12mm laminated glass with SS304 handrail &amp; channel
               </p>
             </div>
             <button
               type="button"
+              role="switch"
+              aria-checked={includeGlassUpgrade}
               onClick={() => setIncludeGlassUpgrade(!includeGlassUpgrade)}
-              className={`h-6 w-11 rounded-full transition-colors relative flex items-center p-0.5 ${
-                includeGlassUpgrade ? "bg-amber-500" : "bg-stone-800"
+              className={`h-6 w-11 rounded-full transition-colors relative flex items-center p-0.5 shrink-0 ${
+                includeGlassUpgrade ? "bg-[#c98a58]" : "bg-stone-800"
               }`}
               aria-label="Toggle structural glass upgrade"
             >
               <span
-                className={`h-5 w-5 rounded-full bg-white shadow-md transform transition-transform ${
+                className={`h-5 w-5 rounded-full bg-white shadow transform transition-transform ${
                   includeGlassUpgrade ? "translate-x-5" : "translate-x-0"
                 }`}
               />
@@ -224,51 +205,58 @@ export function ArchitecturalRoiCalculator() {
           </div>
         </div>
 
-        {/* Right Column: Live Bill of Quantities Breakdown */}
-        <div className="lg:col-span-5 rounded-2xl border border-stone-800/80 bg-stone-950/70 p-6 flex flex-col justify-between">
+        {/* Right Column: Live Cost Breakdown */}
+        <div className="lg:col-span-5 rounded-xl border border-stone-800 bg-stone-950/85 p-6 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between pb-3 border-b border-stone-800 text-xs font-mono text-stone-400">
-              <span className="uppercase tracking-wider">Itemized Cost Formula</span>
-              <span className="text-emerald-400">Live INR Rates</span>
+            <div className="flex items-center justify-between pb-3 border-b border-stone-800 text-xs">
+              <span className="font-medium text-stone-200">Cost formula breakdown</span>
+              <span className="text-emerald-400">Live INR rates</span>
             </div>
 
-            <div className="mt-4 space-y-3.5 text-xs font-mono">
-              <div className="flex items-center justify-between pb-2 border-b border-stone-900">
-                <span className="text-stone-400">Material Purchase Estimate</span>
-                <span className="text-stone-200 font-semibold">{formatINR(stats.materialPortion)}</span>
+            <div className="mt-4 space-y-3.5 text-xs">
+              <div className="flex items-center justify-between pb-2.5 border-b border-stone-900">
+                <span className="text-stone-400">Materials purchase (~64%)</span>
+                <span className="text-stone-100 font-mono font-semibold">
+                  <AnimeCounter value={stats.materialPortion} duration={480} formatter={formatINR} />
+                </span>
               </div>
-              <div className="flex items-center justify-between pb-2 border-b border-stone-900">
-                <span className="text-stone-400">Skilled Civil Labor & Scaffolding</span>
-                <span className="text-stone-200 font-semibold">{formatINR(stats.laborPortion)}</span>
+              <div className="flex items-center justify-between pb-2.5 border-b border-stone-900">
+                <span className="text-stone-400">Civil labor &amp; scaffolding (~36%)</span>
+                <span className="text-stone-100 font-mono font-semibold">
+                  <AnimeCounter value={stats.laborPortion} duration={480} formatter={formatINR} />
+                </span>
               </div>
-              <div className="flex items-center justify-between pb-2 border-b border-stone-900">
-                <span className="text-stone-400">Calculated Weatherproof Paint</span>
-                <span className="text-amber-400 font-medium">~{stats.paintLiters} Litres</span>
+              <div className="flex items-center justify-between pb-2.5 border-b border-stone-900">
+                <span className="text-stone-400">Weatherproof paint requirement</span>
+                <span className="text-[#e0b088] font-mono font-medium">
+                  ~<AnimeCounter value={stats.paintLiters} duration={420} /> Litres
+                </span>
               </div>
               {stats.claddingSqFt > 0 && (
-                <div className="flex items-center justify-between pb-2 border-b border-stone-900">
-                  <span className="text-stone-400">Accent Stone / Porcelain Slabs</span>
-                  <span className="text-amber-400 font-medium">~{stats.claddingSqFt} sq ft</span>
+                <div className="flex items-center justify-between pb-2.5 border-b border-stone-900">
+                  <span className="text-stone-400">Accent stone / porcelain zone</span>
+                  <span className="text-[#e0b088] font-mono font-medium">
+                    ~<AnimeCounter value={stats.claddingSqFt} duration={420} /> sq ft
+                  </span>
                 </div>
               )}
             </div>
 
-            <div className="mt-6 p-3.5 rounded-xl bg-stone-900/60 border border-stone-800 text-[11px] text-stone-300 leading-relaxed">
+            <div className="mt-6 p-3.5 rounded-lg bg-stone-900/70 border border-stone-800 text-xs text-stone-300 leading-relaxed">
               <div className="flex items-center gap-1.5 font-semibold text-white mb-1">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                <span>Recommended Specification:</span>
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" aria-hidden />
+                <span>Recommended fit</span>
               </div>
               <span>{selectedTier.recommendedFor}</span>
             </div>
           </div>
 
-          <div className="mt-6 pt-4 border-t border-stone-800 text-[11px] text-stone-400 flex items-center justify-between">
-            <span>Every single unit cost is editable in your exported plan.</span>
-            <span className="font-mono text-amber-400 font-semibold">Contractor Grade</span>
+          <div className="mt-6 pt-4 border-t border-stone-800 text-[11px] text-stone-400 flex items-center justify-between gap-2">
+            <span>Every unit rate stays editable inside your project workspace.</span>
+            <span className="text-[#c98a58] font-medium shrink-0">Indicative guide</span>
           </div>
         </div>
       </div>
     </div>
   );
 }
-
